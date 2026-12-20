@@ -136,6 +136,7 @@ set(UMGEBUNG_MODELS_MAINSTREAM_SOURCES
     src/models/RadialScaleProfileSolver.cpp
     src/models/mainstream/NewtonianNBodySolver.cu
     src/models/mainstream/DarkMatterNFWSolver.cu
+    src/models/mainstream/AlcubierreGRSolver.cu
 )
 
 # Pillar 2 (Tier 2): Standalone Verbatim Thinker modules (`models/thinkers/`).
@@ -145,6 +146,7 @@ set(UMGEBUNG_MODELS_THINKERS_SOURCES
     src/models/thinkers/PaisSolver.cu
     src/models/thinkers/DanaanSolver.cu
     src/models/thinkers/VogelWillisSolver.cu
+    src/models/thinkers/TitorC204FlightController.cpp
     src/models/thinkers/TitorC204Solver.cu
 )
 

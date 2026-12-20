@@ -6,6 +6,7 @@
 #include "umgebung/models/ModelRegistry.hpp"
 #include "umgebung/models/FieldGrid2DSolver.hpp"
 #include "umgebung/models/RadialScaleProfileSolver.hpp"
+#include "umgebung/models/mainstream/AlcubierreGRSolver.hpp"
 #include "umgebung/models/mainstream/DarkMatterNFWSolver.hpp"
 #include "umgebung/models/mainstream/NewtonianNBodySolver.hpp"
 #include "umgebung/models/thinkers/DanaanSolver.hpp"
@@ -61,6 +62,16 @@ namespace umgebung::models {
                 kDomainRadialAndScaleProfile,
                 ModelProvenance::TextbookBaseline,
                 "Textbook Schwarzschild metric g_tt = 1 - R_s/r, M_s(r) = c^2 r / (2G), and horizon r = R_s."
+            },
+            {
+                ModelId::MainstreamAlcubierreGR,
+                "Mainstream::AlcubierreGR",
+                "Mainstream: Alcubierre GR Warp Metric (2D ADM Slice)",
+                "Tier 1: Mainstream",
+                "Miguel Alcubierre (Class. Quantum Grav. 11, 1994, L73-L77)",
+                kDomainFieldGrid2D,
+                ModelProvenance::TextbookBaseline,
+                "Exact textbook 3+1 ADM Alcubierre warp metric (alpha=1 => a_adm=0, beta_x=-v_s*f(r_s), g_00=-(1-v_s^2*f^2), York expansion theta, WEC energy density)."
             },
 
             // Tier 2: Standalone Verbatim Thinker Modules
@@ -197,6 +208,8 @@ namespace umgebung::models {
         if (domain == scene::SimulationDomain::FieldGrid2D) {
             if (id == scene::ModelId::ThinkerTitorC204) {
                 solver = std::make_unique<thinkers::TitorC204Solver>();
+            } else if (id == scene::ModelId::MainstreamAlcubierreGR) {
+                solver = std::make_unique<mainstream::AlcubierreGRSolver>();
             } else {
                 solver = std::make_unique<FieldGrid2DSolver>(id);
             }

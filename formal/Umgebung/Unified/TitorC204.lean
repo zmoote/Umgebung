@@ -323,6 +323,40 @@ theorem c204_borda_unanimous_2_exact (g : α) :
     rw [F.two_def, F.left_distrib, F.mul_one]
   rw [hSum, F.mul_div_cancel g F.two F.two_ne_zero]
 
+/--
+Metric-consistent 3+1 ADM Eulerian proper acceleration in Earth G's:
+`a_adm_G(gradLnAlpha, c, g0) = (c² * gradLnAlpha) / g0`, matching
+`ComputeAdmProperAccelFromGradLnAlphaG` in `TitorC204Model.hpp`.
+-/
+def c204AdmProperAccelG (gradLnAlpha c g0 : α) : α :=
+  F.div (F.mul (F.mul c c) gradLnAlpha) g0
+
+/--
+**Theorem (`c204_adm_zero_grad_zero_accel`).**
+Whenever the 2D finite-difference spatial gradient of `ln |α|` vanishes
+(`gradLnAlpha = 0`, e.g. standby `α ≡ 1` or Alcubierre unit lapse), the
+metric-consistent ADM Eulerian proper acceleration in G's vanishes identically.
+-/
+theorem c204_adm_zero_grad_zero_accel (c g0 : α) (hg0 : g0 ≠ F.zero) :
+    c204AdmProperAccelG F.zero c g0 = F.zero := by
+  unfold c204AdmProperAccelG
+  rw [F.mul_zero]
+  exact (F.div_eq_iff F.zero g0 F.zero hg0).2 (F.zero_mul g0).symm
+
+/--
+**Theorem (`c204_adm_unit_g_calibration`).**
+At the exact calibration gradient `|∇ ln α| = g₀ / c²`, the ADM Eulerian
+proper acceleration `a_adm / g₀ = (c² * (g₀ / c²)) / g₀` equals `1` (exact 1.0 G)
+for any `c ≠ 0` and `g₀ ≠ 0`.
+-/
+theorem c204_adm_unit_g_calibration (c g0 : α) (hc : c ≠ F.zero) (hg0 : g0 ≠ F.zero) :
+    c204AdmProperAccelG (F.div g0 (F.mul c c)) c g0 = F.one := by
+  unfold c204AdmProperAccelG
+  have hc2 : F.mul c c ≠ F.zero := F.mul_ne_zero c c hc hc
+  rw [F.mul_comm (F.mul c c) (F.div g0 (F.mul c c)),
+      F.div_mul_cancel g0 (F.mul c c) hc2,
+      div_self_eq_one g0 hg0]
+
 end C204TelemetryInvariants
 
 end Umgebung.Unified

@@ -47,11 +47,12 @@ namespace {
         using namespace umgebung::scene;
 
         const auto& all = ModelRegistry::GetAllModels();
-        ExpectTrue(all.size() == 11U, "ModelRegistry registers all 11 three-tier models across all domains", testName);
+        ExpectTrue(all.size() == 12U, "ModelRegistry registers all 12 three-tier models across all domains", testName);
         ExpectTrue(ModelRegistry::FindByName("Mainstream::Newtonian") != nullptr, "Find Mainstream::Newtonian", testName);
         ExpectTrue(ModelRegistry::FindByName("Mainstream::DarkMatterNFW") != nullptr, "Find Mainstream::DarkMatterNFW", testName);
         ExpectTrue(ModelRegistry::FindByName("Mainstream::MaxwellEM") != nullptr, "Find Mainstream::MaxwellEM", testName);
         ExpectTrue(ModelRegistry::FindByName("Mainstream::SchwarzschildGR") != nullptr, "Find Mainstream::SchwarzschildGR", testName);
+        ExpectTrue(ModelRegistry::FindByName("Mainstream::AlcubierreGR") != nullptr, "Find Mainstream::AlcubierreGR", testName);
         ExpectTrue(ModelRegistry::FindByName("Thinker::Essonne") != nullptr, "Find Thinker::Essonne", testName);
         ExpectTrue(ModelRegistry::FindByName("Thinker::Haramein") != nullptr, "Find Thinker::Haramein", testName);
         ExpectTrue(ModelRegistry::FindByName("Thinker::Pais") != nullptr, "Find Thinker::Pais", testName);

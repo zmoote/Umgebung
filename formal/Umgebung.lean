@@ -3,6 +3,7 @@ import Umgebung.Numerical.VelocityVerlet
 import Umgebung.Numerical.FdtdStability
 import Umgebung.Mainstream.NewtonianGravity
 import Umgebung.Mainstream.DarkMatterNFW
+import Umgebung.Mainstream.AlcubierreGR
 import Umgebung.Unified.ThinkersModels
 import Umgebung.Unified.FlowerOfLife
 import Umgebung.Unified.TitorC204

@@ -206,6 +206,9 @@ namespace umgebung::models::thinkers {
 
         /** @brief Typical ground soil scoop footprint area ($\approx 6.0\,\text{ft}^2 = 0.557418\,\text{m}^2$). */
         inline constexpr double kGroundScoopAreaM2 = 0.557418;
+
+        /** @brief Numerical floor $\epsilon_{\alpha} > 0$ protecting $\ln|\alpha|$ against divergence when $\alpha \to 0$. */
+        inline constexpr double kAdmLapseLogFloor = 1.0e-12;
     } // namespace c204
 
     /**
@@ -1001,6 +1004,111 @@ namespace umgebung::models::thinkers {
         // 7. Figure 2 Item 5: 170-degree rearward X-ray radiation venting cone.
         sample.inXRayVentCone = IsPointInC204XRayVentCone(x, y, 0.0, xrayVentConeDeg);
         return sample;
+    }
+
+    // =========================================================================
+    // Section 4: Metric-Consistent 3+1 ADM Lapse-Gradient Proper Acceleration
+    // =========================================================================
+
+    /**
+     * @brief Evaluates the numerically safe log-magnitude of the 3+1 ADM lapse
+     *        function $\ln(\max(|\alpha|, \epsilon_\alpha))$ in IEEE-754 FP64.
+     *
+     * @details
+     * Used by the 2D finite-difference post-pass CUDA kernel
+     * (`ComputeTitorC204AdmLapseGradientKernel`) so that $\nabla \ln|\alpha|$
+     * remains strictly finite everywhere on the spatial slice even if an extreme
+     * parameter sweep drives $\alpha(x, y, t)$ near zero.
+     *
+     * @param lapseAlpha Instantaneous 3+1 ADM lapse value $\alpha(x, y, t)$.
+     * @param minAbsAlpha Positive floor $\epsilon_\alpha > 0$ (defaults to `c204::kAdmLapseLogFloor`).
+     * @return Finite $\ln(\max(|\alpha|, \epsilon_\alpha))$ (identically `0.0` when $\alpha = 1$).
+     */
+    UMGEBUNG_HD [[nodiscard]] inline double ComputeSafeLogAbsLapse(
+        double lapseAlpha,
+        double minAbsAlpha = c204::kAdmLapseLogFloor
+    ) noexcept {
+        const double absAlpha = fabs(lapseAlpha);
+        const double floorVal = (minAbsAlpha > 0.0) ? minAbsAlpha : c204::kAdmLapseLogFloor;
+        const double clamped = (absAlpha > floorVal) ? absAlpha : floorVal;
+        return log(clamped);
+    }
+
+    /**
+     * @brief Computes the exact 3+1 ADM Eulerian proper acceleration magnitude
+     *        $a_{\text{adm}} = c^2 |\nabla \ln \alpha|$ in SI units ($\text{m/s}^2$).
+     *
+     * @details
+     * In the standard 3+1 ADM decomposition of General Relativity
+     * ($ds^2 = -\alpha^2 c^2 dt^2 + \gamma_{ij}(dx^i + \beta^i c\,dt)(dx^j + \beta^j c\,dt)$),
+     * the 4-acceleration of a normal (Eulerian) observer $n^\mu$ is given exactly
+     * by $a_i = D_i \ln \alpha$ (in geometric units $c = 1$), yielding
+     * $a_{\text{adm}} = c^2 |\nabla \ln |\alpha||$ in SI units.
+     *
+     * Comparing this metric-consistent quantity directly against the calibrated
+     * phenomenological cabin pull ($1.5\text{--}2.0\,g_0$ at $r = 1.8\,\text{m}$)
+     * exposes the epistemological tension between $\mathcal{O}(1)$ macroscopic
+     * lapse variations over meter scales and benign cabin G-forces (contrast with
+     * `Mainstream::AlcubierreGR`, where $\alpha \equiv 1 \implies a_{\text{adm}} \equiv 0$).
+     *
+     * @param gradLnAlphaInvM Spatial gradient magnitude $|\nabla \ln |\alpha||$ in $\text{m}^{-1}$.
+     * @return Metric-consistent proper acceleration $a_{\text{adm}} \ge 0$ in $\text{m/s}^2$.
+     */
+    UMGEBUNG_HD [[nodiscard]] inline double ComputeAdmProperAccelFromGradLnAlphaSI(
+        double gradLnAlphaInvM
+    ) noexcept {
+        if (gradLnAlphaInvM <= 0.0) {
+            return 0.0;
+        }
+        return (constants::kSpeedOfLightSI * constants::kSpeedOfLightSI) * gradLnAlphaInvM;
+    }
+
+    /**
+     * @brief Converts the metric-consistent ADM Eulerian proper acceleration
+     *        $a_{\text{adm}} = c^2 |\nabla \ln \alpha|$ into Earth G's ($a_{\text{adm}} / g_0$).
+     *
+     * @param gradLnAlphaInvM Spatial gradient magnitude $|\nabla \ln |\alpha||$ in $\text{m}^{-1}$.
+     * @return Metric-consistent proper acceleration $a_{\text{adm}} / g_0 \ge 0$ in Earth G's.
+     */
+    UMGEBUNG_HD [[nodiscard]] inline double ComputeAdmProperAccelFromGradLnAlphaG(
+        double gradLnAlphaInvM
+    ) noexcept {
+        return ComputeAdmProperAccelFromGradLnAlphaSI(gradLnAlphaInvM) / c204::kStandardGravitySI;
+    }
+
+    /**
+     * @brief Computes the absolute epistemological discrepancy $|a_{\text{adm, G}} - a_{\text{cabin, G}}|$
+     *        (in Earth G's) between the 3+1 ADM lapse-gradient acceleration and the
+     *        calibrated phenomenological lore cabin acceleration.
+     *
+     * @param admAccelG Metric-consistent ADM proper acceleration in Earth G's.
+     * @param cabinAccelG Calibrated phenomenological cabin acceleration in Earth G's.
+     * @return Absolute residual $|a_{\text{adm, G}} - a_{\text{cabin, G}}| \ge 0$ in Earth G's.
+     */
+    UMGEBUNG_HD [[nodiscard]] inline double ComputeAdmCabinAccelDiscrepancyG(
+        double admAccelG,
+        double cabinAccelG
+    ) noexcept {
+        return fabs(admAccelG - cabinAccelG);
+    }
+
+    /**
+     * @brief Computes the dimensionless ratio $a_{\text{adm, G}} / a_{\text{cabin, G}}$
+     *        quantifying the order-of-magnitude gap between the ADM lapse gradient
+     *        and the phenomenological cabin acceleration (`0.0` when `cabinAccelG <= 1e-15`).
+     *
+     * @param admAccelG Metric-consistent ADM proper acceleration in Earth G's.
+     * @param cabinAccelG Calibrated phenomenological cabin acceleration in Earth G's.
+     * @return Dimensionless ratio $a_{\text{adm, G}} / a_{\text{cabin, G}} \ge 0$.
+     */
+    UMGEBUNG_HD [[nodiscard]] inline double ComputeAdmCabinAccelRatio(
+        double admAccelG,
+        double cabinAccelG
+    ) noexcept {
+        if (cabinAccelG <= 1.0e-15) {
+            return 0.0;
+        }
+        return fabs(admAccelG) / cabinAccelG;
     }
 
 } // namespace umgebung::models::thinkers

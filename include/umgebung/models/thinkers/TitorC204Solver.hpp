@@ -1,33 +1,37 @@
 /**
  * @file TitorC204Solver.hpp
- * @brief Tier 2 Standalone Thinker Module (`Thinker::TitorC204`): FP64 CUDA
- *        `SimulationDomain::FieldGrid2D` solver simulating the **GE Army Model C204
- *        Gravity Distortion Time Displacement Unit** (`C204_Operators_Manual.pdf`,
- *        `CompleteTitor.pdf`, Pohlman `US 2006/0073976 A1`, & Tipler 1974).
+ * @brief Tier 2 Standalone Thinker Module (`Thinker::TitorC204`): Lean FP64 CUDA
+ *        `SimulationDomain::FieldGrid2D` solver evaluating the 3+1 ADM Effective
+ *        Phenomenological Metric and 2D finite-difference ADM lapse-gradient
+ *        proper acceleration for the **GE Army Model C204 Gravity Distortion
+ *        Time Displacement Unit** (`C204_Operators_Manual.pdf`, `CompleteTitor.pdf`,
+ *        Pohlman `US 2006/0073976 A1`, & Tipler 1974).
  *
  * @details
- * Simultaneously executes two tightly coupled subsystems on every simulation step
- * $\Delta t$ (measured in pilot proper seconds):
- *   1. **GPU FP64 2D Effective Phenomenological Metric Evaluation:**
- *      Launches `ComputeTitorC204MetricGrid2DKernel` across an $N_x \times N_y$ spatial
- *      slice spanning the $22\,\text{m} \times 6\,\text{m} \times 6\,\text{m}$ Van Den
- *      Broeck / Alcubierre ellipsoidal envelope, evaluating:
- *        - Damped offset Tipler sinusoid lapse $\alpha(x, y, t)$,
- *        - Rotating dual-singularity Lense-Thirring frame-dragging shift $\|\boldsymbol{\beta}(x, y, t)\|$,
- *        - Effective 3+1 ADM time-time metric $g_{00}^{\text{eff}} = -(\alpha^2 - \|\boldsymbol{\beta}\|^2)$
- *          capturing the concentric Negative, Null, and Positive Time Event Horizons,
- *        - Screened cabin proper gravitational acceleration $a(x, y, t) / g_0$ (`1.5–2.0 G`
- *          at the pilot seat, dropping to `0 G` outside the `22 m × 6 m` envelope),
- *        - Rearward $170^\circ$ X-ray radiation venting cone classification.
- *   2. **C204 Onboard Flight Computer & Operational State Machine:**
- *      Advances the discrete checklist and safety failsafes verbatim from `TMIM-200S/4005`:
- *        - Pre-flight mass limit enforcement ($\le 2500\,\text{kg}$),
- *        - `VglBaselineLock` $\to$ `RampUp` (with $1\,\text{s}$ rainbow lensing & UV burst)
- *          $\to$ `TemporalTransit` (total optical blackout at $3.4 / 6.2 / 10.0\,\text{yrs/hr}$)
- *          $\to$ `VglPulseCheck` (every $240\,\text{s}$, $54{,}000\,\text{C}$ budget, Borda
- *          triple-computer consensus voting) $\to$ `ArrivalCooldown`,
- *        - Automatic Origin Return (`OriginReturnAbort`) on VGL gravity anomaly,
- *          payload overload, or hazardous trapped-air-pocket carbon sensor reading.
+ * Architectural separation of concerns (matching `PaisSolver` and `EssonneSolver`):
+ *   - **FP64 CUDA Metric & Lapse-Gradient Evaluation (`TitorC204Solver`):**
+ *     Manages GPU `DeviceBuffer<double>` allocations and launches a two-pass
+ *     FP64 CUDA pipeline on every simulation step:
+ *       1. *Pass 1 (`ComputeTitorC204MetricGrid2DKernel`):* Evaluates the
+ *          ellipsoidal Van Den Broeck / Tipler 3+1 ADM lapse $\alpha(x,y,t)$,
+ *          Lense-Thirring shift $\|\boldsymbol{\beta}(x,y,t)\|$, time-time metric
+ *          $g_{00}^{\text{eff}} = -(\alpha^2 - \|\boldsymbol{\beta}\|^2)$,
+ *          distortion $|1 + g_{00}^{\text{eff}}|$, horizon classification, and
+ *          calibrated phenomenological cabin acceleration ($1.5\text{--}2.0\,g_0$).
+ *       2. *Pass 2 (`ComputeTitorC204AdmLapseGradientKernel`):* Differentiates
+ *          $\ln |\alpha(x,y,t)|$ directly across the GPU grid via 2D finite
+ *          differences (2nd-order central interior, 1st-order one-sided borders)
+ *          to obtain the metric-consistent Eulerian proper acceleration
+ *          $a_{\text{adm}} = c^2 |\nabla \ln |\alpha||$. Both $a_{\text{adm}}$ and
+ *          the calibrated lore cabin acceleration—together with their residual
+ *          and ratio—are exposed in `SolverDiagnostics` for strict epistemological
+ *          transparency.
+ *   - **Decoupled Flight-Computer Telemetry (`TitorC204FlightController`):**
+ *     Delegates the discrete operational checklist (`Standby` $\to$ `VglBaselineLock`
+ *     $\to$ `RampUp` $\to$ `TemporalTransit` $\leftrightarrow$ `VglPulseCheck`
+ *     $\to$ `ArrivalCooldown` / `OriginReturnAbort`), 3-computer Borda voting,
+ *     cabin O2 depletion, hull temperature, and timer-based optical flags to the
+ *     standalone `TitorC204FlightController` member.
  *
  * @note Zero GUI dependencies; compiles identically in Desktop GUI and Headless HPC modes.
  */
@@ -37,20 +41,20 @@
 #include "umgebung/compute/CUDAContext.hpp"
 #include "umgebung/compute/DeviceBuffer.hpp"
 #include "umgebung/models/IPhysicsSolver.hpp"
+#include "umgebung/models/thinkers/TitorC204FlightController.hpp"
 #include "umgebung/models/thinkers/TitorC204Model.hpp"
 #include "umgebung/scene/UniverseScene.hpp"
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
 #include <vector>
 
 namespace umgebung::models::thinkers {
 
     /**
      * @class TitorC204Solver
-     * @brief Standalone FP64 CUDA solver for `ModelId::ThinkerTitorC204` in
-     *        `SimulationDomain::FieldGrid2D`.
+     * @brief Lean FP64 CUDA `FieldGrid2D` metric & ADM lapse-gradient solver for
+     *        `ModelId::ThinkerTitorC204`.
      */
     class TitorC204Solver final : public IPhysicsSolver {
     public:
@@ -66,8 +70,8 @@ namespace umgebung::models::thinkers {
         void SetStreamIndex(std::size_t streamIndex) noexcept override { m_streamIndex = streamIndex; }
 
         /**
-         * @brief Allocates FP64 2D metric GPU buffers, validates C204 payload & geometry
-         *        parameters, evaluates initial VGL baseline lock, and computes the `t = 0` slice.
+         * @brief Allocates FP64 2D metric & ADM lapse-gradient GPU buffers, resets
+         *        the embedded `TitorC204FlightController`, and evaluates the `t = 0` slice.
          *
          * @param context Active initialized `CUDAContext`.
          * @param scene Validated `UniverseScene` carrying `fieldGrid2D` and `titorC204` config.
@@ -82,11 +86,11 @@ namespace umgebung::models::thinkers {
         void Shutdown() noexcept override;
 
         /**
-         * @brief Advances the C204 operational state machine by `dt` pilot proper seconds
-         *        and re-evaluates the 2D FP64 CUDA Effective Phenomenological Metric grid.
+         * @brief Advances `TitorC204FlightController` by `dt` pilot proper seconds
+         *        and launches the two-pass FP64 CUDA metric + ADM lapse-gradient pipeline.
          *
-         * @param dt Proper time step $\Delta \tau > 0$ in seconds.
-         * @return `true` if the CUDA kernel launch and state update succeeded.
+         * @param dt Proper time step $\Delta \tau \neq 0$ in seconds.
+         * @return `true` if both CUDA kernel launches succeeded.
          */
         [[nodiscard]] bool Step(double dt) override;
 
@@ -99,11 +103,16 @@ namespace umgebung::models::thinkers {
         /** @brief Copies stationary C204 hardware anchors (singularities, cabin, VGL) to `outBodies`. */
         [[nodiscard]] bool SyncToHost(std::vector<scene::BodyEntity>& outBodies) override;
 
-        /** @brief Downloads GPU metric grids and populates complete C204 operational & metric telemetry. */
+        /** @brief Downloads GPU metric & ADM gradient grids and populates complete C204 diagnostics. */
         [[nodiscard]] bool ComputeSolverDiagnostics(SolverDiagnostics& outDiagnostics) override;
 
         /** @brief Downloads the 2D spatial spacetime distortion heatmap $|1 + g_{00}^{\text{eff}}(x,y,t)|$. */
         [[nodiscard]] bool FetchFieldGrid2DSnapshot(FieldGrid2DSnapshot& outSnapshot) override;
+
+        /** @brief Provides read-only access to the decoupled onboard `TitorC204FlightController`. */
+        [[nodiscard]] const TitorC204FlightController& GetFlightController() const noexcept {
+            return m_flightController;
+        }
 
         /** @brief Returns `SimulationDomain::FieldGrid2D`. */
         [[nodiscard]] scene::SimulationDomain GetDomain() const noexcept override {
@@ -133,9 +142,9 @@ namespace umgebung::models::thinkers {
         [[nodiscard]] double GetSimulationTime() const noexcept override { return m_simulationTime; }
 
     private:
-        [[nodiscard]] bool LaunchMetricGridKernel();
+        [[nodiscard]] bool LaunchMetricGridKernels();
         [[nodiscard]] bool DownloadGridBuffers();
-        void AdvanceOperationalStateMachine(double dt);
+        [[nodiscard]] double SampleGridBilinear(const std::vector<double>& grid, double x, double y) const noexcept;
 
         compute::CUDAContext* m_context{nullptr};
         std::size_t m_streamIndex{0U};
@@ -152,40 +161,30 @@ namespace umgebung::models::thinkers {
         std::size_t m_cellCount{0U};
         double m_dx{0.25};
 
-        // Flight computer & operational state variables.
-        C204OperationalState m_state{C204OperationalState::Standby};
-        double m_rampFraction{0.0};
-        double m_stateTimerSec{0.0};
-        double m_vglTimerSec{0.0};
-        std::uint64_t m_vglCheckCount{0ULL};
-        double m_bordaConsensusSpread{0.0};
-        double m_effectiveChargeCoulombs{c204::kCharge100PctCoulombs};
-        double m_expendedChargeCoulombs{0.0};
-        double m_penetrationRateYrsPerHr{c204::kRate100PctYrsPerHr};
-        double m_timeVelocitySecPerSec{87660.0};
-        double m_elapsedDisplacedYears{0.0};
-        double m_currentWorldlineYear{2036.0};
-        double m_worldlineDivergencePct{0.0};
-        double m_cabinOxygenPct{100.0};
-        bool m_carbonSensorAlert{false};
-        bool m_uvBurstActive{false};
-        bool m_opticalBlackoutActive{false};
-        bool m_originReturnTriggered{false};
-        std::string m_abortReason;
+        // Decoupled onboard flight-computer state machine & telemetry controller.
+        TitorC204FlightController m_flightController;
 
         std::uint64_t m_stepCount{0ULL};
         double m_simulationTime{0.0};
 
-        // FP64 CUDA 2D spatial metric buffers.
+        // FP64 CUDA 2D spatial metric & ADM lapse-gradient buffers.
         compute::DeviceBuffer<double> m_visualDistortion;
         compute::DeviceBuffer<double> m_g00Grid;
+        compute::DeviceBuffer<double> m_lapseAlphaGrid;
         compute::DeviceBuffer<double> m_accelGGrid;
+        compute::DeviceBuffer<double> m_admGradLnAlphaXGrid;
+        compute::DeviceBuffer<double> m_admGradLnAlphaYGrid;
+        compute::DeviceBuffer<double> m_admAccelGGrid;
         compute::DeviceBuffer<int> m_horizonZoneGrid;
 
         // Reusable host staging buffers.
         std::vector<double> m_hostVisual;
         std::vector<double> m_hostG00;
+        std::vector<double> m_hostLapseAlpha;
         std::vector<double> m_hostAccelG;
+        std::vector<double> m_hostAdmGradLnAlphaX;
+        std::vector<double> m_hostAdmGradLnAlphaY;
+        std::vector<double> m_hostAdmAccelG;
         std::vector<int> m_hostHorizonZone;
     };
 

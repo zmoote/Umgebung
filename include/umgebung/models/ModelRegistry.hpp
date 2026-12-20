@@ -76,7 +76,7 @@ namespace umgebung::models {
     /**
      * @class ModelRegistry
      * @brief Central static registry for discovering, filtering by domain, and
-     *        instantiating all 10 Umgebung simulation models.
+     *        instantiating all 12 Umgebung simulation models.
      */
     class ModelRegistry final {
     public:

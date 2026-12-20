@@ -8,7 +8,7 @@
   "physics_profile": {
     "type": "Custom",
     "default_model": "Thinker::TitorC204",
-    "recommended_compare_model": "Thinker::Essonne",
+    "recommended_compare_model": "Mainstream::AlcubierreGR",
     "integrator": "VelocityVerlet",
     "unit_system": "SI_Meters_Seconds",
     "timestep": 0.05,

@@ -207,6 +207,20 @@ set_tests_properties(Core.ExecutableHeadlessTitorC204UnitTest PROPERTIES
 )
 
 add_test(
+    NAME Core.ExecutableHeadlessTitorC204AlcubierreABTest
+    COMMAND $<TARGET_FILE:Umgebung>
+            --headless
+            --scene "${CMAKE_SOURCE_DIR}/scenes/scenarios/titor_c204_unit.scenario.umgebung"
+            --model "Thinker::TitorC204"
+            --compare-model "Mainstream::AlcubierreGR"
+            --dt 1.0
+            --steps 260
+)
+set_tests_properties(Core.ExecutableHeadlessTitorC204AlcubierreABTest PROPERTIES
+    LABELS "core;smoke;thinkers;titor;c204;mainstream;alcubierre;field2d;ab;cuda"
+)
+
+add_test(
     NAME Core.ExecutableHeadlessTitorC204ProfileTest
     COMMAND $<TARGET_FILE:Umgebung>
             --headless

@@ -762,7 +762,7 @@ namespace umgebung::core {
         } else if (m_activeScene.domain == scene::SimulationDomain::FieldGrid2D) {
             if (m_latestDiagnostics.hasC204Telemetry) {
                 spdlog::info(
-                    "  Final C204 Unit (A)-> State='{}' | Dir={} | Year={:.3f} (dT={:+.3f} yr) | Power={:.0f}% ({:.0f} C, {:.2f} yrs/hr, v_t={:.0f} s/s) | Cabin={:.2f} G | Temp={:.1f} F | Horizons(Neg/Null/Pos)={}/{}/{} | VGL={}",
+                    "  Final C204 Unit (A)-> State='{}' | Dir={} | Year={:.3f} (dT={:+.3f} yr) | Power={:.0f}% ({:.0f} C, {:.2f} yrs/hr, v_t={:.0f} s/s) | Cabin={:.2f} G (ADM={:.3e} G, |dA|={:.3e} G) | Temp={:.1f} F | Horizons(Neg/Null/Pos)={}/{}/{} | VGL={}",
                     m_latestDiagnostics.c204OperationalState,
                     m_latestDiagnostics.c204IsForwardTravel ? "FORWARD(-25%E)" : "BACKWARD(CTC)",
                     m_latestDiagnostics.c204CurrentWorldlineYear,
@@ -772,11 +772,23 @@ namespace umgebung::core {
                     m_latestDiagnostics.c204PenetrationRateYrsPerHr,
                     m_latestDiagnostics.c204TimeVelocitySecPerSec,
                     m_latestDiagnostics.c204CabinGForce,
+                    m_latestDiagnostics.c204AdmProperAccelG,
+                    m_latestDiagnostics.c204AdmCabinAccelResidualG,
                     m_latestDiagnostics.c204ExteriorTempF,
                     m_latestDiagnostics.c204NegativeHorizonCells,
                     m_latestDiagnostics.c204NullHorizonCells,
                     m_latestDiagnostics.c204PositiveHorizonCells,
                     m_latestDiagnostics.c204VglCheckCount
+                );
+            } else if (m_latestDiagnostics.hasAlcubierreTelemetry) {
+                spdlog::info(
+                    "  Final Alcubierre (A)-> g00(0)={:.4f} | L2={:.6g} | Peak={:.6g} | Max|theta|={:.4e} m^-1 | MinRhoE={:.4e} J/m^3 | a_adm={:.3f} G",
+                    m_latestDiagnostics.alcubierreCenterG00,
+                    m_latestDiagnostics.fieldL2Norm,
+                    m_latestDiagnostics.fieldPeakValue,
+                    m_latestDiagnostics.alcubierreMaxYorkExpansion,
+                    m_latestDiagnostics.alcubierreMinEnergyDensitySI,
+                    m_latestDiagnostics.alcubierreAdmProperAccelG
                 );
             } else {
                 spdlog::info(
@@ -858,6 +870,12 @@ namespace umgebung::core {
                     {"exterior_temp_f", m_latestDiagnostics.c204ExteriorTempF},
                     {"metric_g00_at_cabin", m_latestDiagnostics.c204MetricG00AtCabin},
                     {"metric_grad_g00_at_cabin", m_latestDiagnostics.c204MetricGradG00AtCabin},
+                    {"adm_lapse_at_cabin", m_latestDiagnostics.c204AdmLapseAtCabin},
+                    {"adm_grad_ln_alpha_at_cabin", m_latestDiagnostics.c204AdmGradLnAlphaAtCabin},
+                    {"adm_proper_accel_g", m_latestDiagnostics.c204AdmProperAccelG},
+                    {"adm_cabin_accel_residual_g", m_latestDiagnostics.c204AdmCabinAccelResidualG},
+                    {"adm_cabin_accel_ratio", m_latestDiagnostics.c204AdmCabinAccelRatio},
+                    {"adm_peak_proper_accel_g", m_latestDiagnostics.c204AdmPeakProperAccelG},
                     {"optical_phase", m_latestDiagnostics.c204OpticalPhase},
                     {"vgl_check_count", m_latestDiagnostics.c204VglCheckCount},
                     {"vgl_next_check_countdown_sec", m_latestDiagnostics.c204VglNextCheckCountdownSec},
@@ -874,6 +892,15 @@ namespace umgebung::core {
                     {"positive_horizon_cells", m_latestDiagnostics.c204PositiveHorizonCells},
                     {"kerr_prograde_photon_r", m_latestDiagnostics.c204KerrProgradePhotonR},
                     {"kerr_retrograde_photon_r", m_latestDiagnostics.c204KerrRetrogradePhotonR}
+                };
+            }
+
+            if (m_latestDiagnostics.hasAlcubierreTelemetry) {
+                report["alcubierre_gr"] = {
+                    {"center_g00", m_latestDiagnostics.alcubierreCenterG00},
+                    {"max_york_expansion_inv_m", m_latestDiagnostics.alcubierreMaxYorkExpansion},
+                    {"min_energy_density_j_m3", m_latestDiagnostics.alcubierreMinEnergyDensitySI},
+                    {"adm_proper_accel_g", m_latestDiagnostics.alcubierreAdmProperAccelG}
                 };
             }
 

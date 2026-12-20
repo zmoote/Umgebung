@@ -480,6 +480,13 @@ namespace umgebung::ui {
                 ImGui::Text("Step : %llu | t = %.4f | CFL = %.3f", static_cast<unsigned long long>(diag.stepCount), diag.simulationTime, diag.effectiveCflNumber);
                 ImGui::Text("Field E : %.5g | L2 : %.5g", diag.fieldEnergy, diag.fieldL2Norm);
                 ImGui::Text("Peak    : %.5g | Probe : %.5g", diag.fieldPeakValue, diag.fieldProbeValue);
+                if (diag.hasAlcubierreTelemetry) {
+                    ImGui::Separator();
+                    ImGui::TextColored(ImVec4(0.55f, 0.90f, 0.65f, 1.0f), "Alcubierre GR (1994) ADM Slice");
+                    ImGui::Text("Center g00 : %.4f | a_adm = %.2f G (alpha=1)", diag.alcubierreCenterG00, diag.alcubierreAdmProperAccelG);
+                    ImGui::Text("Max |theta|: %.4e m^-1", diag.alcubierreMaxYorkExpansion);
+                    ImGui::Text("Min rho_E  : %.4e J/m^3 (WEC)", diag.alcubierreMinEnergyDensitySI);
+                }
             } else {
                 const std::size_t sampleCount =
                     (ctx.primaryRadialSnap != nullptr) ? ctx.primaryRadialSnap->xValues.size() : 0U;
@@ -522,8 +529,17 @@ namespace umgebung::ui {
                         diag.c204PowerLevelPercent, diag.c204InjectedChargeCoulombs, diag.c204PenetrationRateYrsPerHr
                     );
                     ImGui::Text(
-                        "Cabin      : g00=%.4f | %.2f G | %.1f F",
+                        "Cabin      : g00=%.4f | %.2f G (Lore) | %.1f F",
                         diag.c204MetricG00AtCabin, diag.c204CabinGForce, diag.c204ExteriorTempF
+                    );
+                    ImGui::TextColored(
+                        ImVec4(1.0f, 0.80f, 0.40f, 1.0f),
+                        "ADM Gap    : a_adm=%.3e G | |dA|=%.3e G (%.2e x)",
+                        diag.c204AdmProperAccelG, diag.c204AdmCabinAccelResidualG, diag.c204AdmCabinAccelRatio
+                    );
+                    ImGui::TextDisabled(
+                        "ADM Lapse  : alpha=%.4f | |grad ln a|=%.4e m^-1",
+                        diag.c204AdmLapseAtCabin, diag.c204AdmGradLnAlphaAtCabin
                     );
                     ImGui::Text(
                         "O2 / Optics: %.1f%% | %s",

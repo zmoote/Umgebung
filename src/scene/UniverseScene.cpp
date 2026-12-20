@@ -149,6 +149,16 @@ namespace umgebung::scene {
             }
         }
 
+        // Validate Mainstream Alcubierre GR 2D slice parameters.
+        const auto& alc = physicsProfile.alcubierreGR;
+        if (!std::isfinite(alc.bubbleRadiusR) || alc.bubbleRadiusR < 0.0 ||
+            !std::isfinite(alc.wallSteepnessSigma) || alc.wallSteepnessSigma <= 0.0 ||
+            !std::isfinite(alc.warpVelocityBeta) ||
+            !std::isfinite(alc.centerOffsetXM)) {
+            outError = "Physics profile 'alcubierre_gr' requires finite parameters with bubble_radius_r >= 0 and wall_steepness_sigma > 0.";
+            return false;
+        }
+
         // Validate John Titor C204 parameter invariants.
         const auto& c204p = physicsProfile.unifiedField.titorC204;
         if (!std::isfinite(c204p.powerLevelPercent) || c204p.powerLevelPercent < 0.0 || c204p.powerLevelPercent > 120.0 ||
@@ -255,6 +265,13 @@ namespace umgebung::scene {
                 {"dark_matter_nfw", {
                     {"characteristic_density_rho0", physicsProfile.darkMatterNFW.characteristicDensityRho0},
                     {"scale_radius_rs", physicsProfile.darkMatterNFW.scaleRadiusRs}
+                }},
+                {"alcubierre_gr", {
+                    {"bubble_radius_r", physicsProfile.alcubierreGR.bubbleRadiusR},
+                    {"wall_steepness_sigma", physicsProfile.alcubierreGR.wallSteepnessSigma},
+                    {"warp_velocity_beta", physicsProfile.alcubierreGR.warpVelocityBeta},
+                    {"center_offset_x_m", physicsProfile.alcubierreGR.centerOffsetXM},
+                    {"propagate_bubble", physicsProfile.alcubierreGR.propagateBubble}
                 }},
                 {"field_grid_2d", {
                     {"grid_width", fg.gridWidth},
@@ -433,6 +450,20 @@ namespace umgebung::scene {
                         nfw.value("characteristic_density_rho0", 0.0);
                     parsed.physicsProfile.darkMatterNFW.scaleRadiusRs =
                         nfw.value("scale_radius_rs", 2.0);
+                }
+
+                if (prof.contains("alcubierre_gr") && prof["alcubierre_gr"].is_object()) {
+                    const auto& alc = prof["alcubierre_gr"];
+                    parsed.physicsProfile.alcubierreGR.bubbleRadiusR =
+                        alc.value("bubble_radius_r", 0.0);
+                    parsed.physicsProfile.alcubierreGR.wallSteepnessSigma =
+                        alc.value("wall_steepness_sigma", 1.0);
+                    parsed.physicsProfile.alcubierreGR.warpVelocityBeta =
+                        alc.value("warp_velocity_beta", 1.25);
+                    parsed.physicsProfile.alcubierreGR.centerOffsetXM =
+                        alc.value("center_offset_x_m", 0.0);
+                    parsed.physicsProfile.alcubierreGR.propagateBubble =
+                        alc.value("propagate_bubble", false);
                 }
 
                 if (prof.contains("field_grid_2d") && prof["field_grid_2d"].is_object()) {

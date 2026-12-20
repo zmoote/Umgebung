@@ -17,6 +17,7 @@
  *       - `ModelId::MainstreamDarkMatterNFW` (`"Mainstream::DarkMatterNFW"`)
  *       - `ModelId::MainstreamMaxwellEM`     (`"Mainstream::MaxwellEM"`)
  *       - `ModelId::MainstreamSchwarzschildGR` (`"Mainstream::SchwarzschildGR"`)
+ *       - `ModelId::MainstreamAlcubierreGR`  (`"Mainstream::AlcubierreGR"`)
  *   - **Tier 2 — Standalone Verbatim Thinker Modules (`models/thinkers/`):**
  *       - `ModelId::ThinkerEssonne`          (`"Thinker::Essonne"`)
  *       - `ModelId::ThinkerHaramein`         (`"Thinker::Haramein"`)
@@ -128,6 +129,7 @@ namespace umgebung::scene {
         MainstreamDarkMatterNFW = 1,
         MainstreamMaxwellEM = 8,
         MainstreamSchwarzschildGR = 9,
+        MainstreamAlcubierreGR = 11,
 
         // Tier 2: Standalone Verbatim Thinker Modules
         ThinkerEssonne = 2,
@@ -231,6 +233,35 @@ namespace umgebung::scene {
     struct DarkMatterNFWParams {
         double characteristicDensityRho0{0.0};
         double scaleRadiusRs{2.0};
+    };
+
+    /**
+     * @struct AlcubierreGRParams
+     * @brief Textbook Miguel Alcubierre (Class. Quantum Grav. 11, 1994, L73–L77)
+     *        3+1 ADM warp-drive metric parameters for the `Mainstream::AlcubierreGR`
+     *        2D equatorial slice (`SimulationDomain::FieldGrid2D`) baseline solver.
+     *
+     * @details
+     * Governs the exact ADM warp bubble metric
+     * $ds^2 = -c^2 dt^2 + (dx - v_s f(r_s) c\,dt)^2 + dy^2 + dz^2$ with unit lapse
+     * $\alpha \equiv 1$ and shift vector $\beta^x = -v_s f(r_s)$ where
+     * $f(r_s) = [\tanh(\sigma(r_s + R)) - \tanh(\sigma(r_s - R))] / [2\tanh(\sigma R)]$.
+     */
+    struct AlcubierreGRParams {
+        /** @brief Warp bubble radius $R$ in meters (`<= 0.0` auto-fits `0.4 * domainHalfExtent`). */
+        double bubbleRadiusR{0.0};
+
+        /** @brief Bubble wall steepness parameter $\sigma > 0$ in $\text{m}^{-1}$ (Alcubierre 1994 Eq. 8). */
+        double wallSteepnessSigma{1.0};
+
+        /** @brief Dimensionless bubble shift speed $\beta_s = v_s / c$ (`> 1` yields superluminal $g_{00} > 0$ interior). */
+        double warpVelocityBeta{1.25};
+
+        /** @brief Initial longitudinal bubble center $x_s(0)$ in meters. */
+        double centerOffsetXM{0.0};
+
+        /** @brief If `true`, translates bubble center along $+x$ at speed $\beta_s$ grid-units/s; `false` holds stationary A/B slice. */
+        bool propagateBubble{false};
     };
 
     /**
@@ -395,6 +426,7 @@ namespace umgebung::scene {
 
         MainstreamGravityParams mainstreamGravity{};
         DarkMatterNFWParams darkMatterNFW{};
+        AlcubierreGRParams alcubierreGR{};
         FieldGrid2DConfig fieldGrid2D{};
         RadialScaleConfig radialScale{};
         UnifiedFieldParams unifiedField{};
@@ -478,6 +510,7 @@ namespace umgebung::scene {
             case ModelId::MainstreamDarkMatterNFW:   return "Mainstream::DarkMatterNFW";
             case ModelId::MainstreamMaxwellEM:       return "Mainstream::MaxwellEM";
             case ModelId::MainstreamSchwarzschildGR: return "Mainstream::SchwarzschildGR";
+            case ModelId::MainstreamAlcubierreGR:    return "Mainstream::AlcubierreGR";
             case ModelId::ThinkerEssonne:            return "Thinker::Essonne";
             case ModelId::ThinkerHaramein:           return "Thinker::Haramein";
             case ModelId::ThinkerPais:               return "Thinker::Pais";
@@ -501,6 +534,10 @@ namespace umgebung::scene {
         }
         if (text == "Mainstream::SchwarzschildGR" || text == "SchwarzschildGR" || text == "schwarzschild") {
             outVal = ModelId::MainstreamSchwarzschildGR; return true;
+        }
+        if (text == "Mainstream::AlcubierreGR" || text == "AlcubierreGR" || text == "alcubierre" ||
+            text == "Alcubierre" || text == "alcubierre_gr") {
+            outVal = ModelId::MainstreamAlcubierreGR; return true;
         }
         if (text == "Thinker::Essonne" || text == "Essonne" || text == "essonne") {
             outVal = ModelId::ThinkerEssonne; return true;

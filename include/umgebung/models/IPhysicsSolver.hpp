@@ -110,6 +110,18 @@ namespace umgebung::models {
         // Tier 1 NFW Halo Telemetry
         double nfwHaloPotentialEnergy{0.0};
 
+        // Tier 1 Mainstream Alcubierre GR 2D Equatorial Slice Telemetry
+        /** @brief True when the active solver populates textbook Alcubierre (1994) 3+1 ADM warp telemetry. */
+        bool hasAlcubierreTelemetry{false};
+        /** @brief ADM time-time metric component $g_{00}(x_s, 0) = -(1 - \beta_s^2)$ at the bubble center. */
+        double alcubierreCenterG00{-1.0};
+        /** @brief Peak magnitude of the York extrinsic curvature expansion scalar $\max_{x,y} |\theta(x,y)|$ ($\text{m}^{-1}$). */
+        double alcubierreMaxYorkExpansion{0.0};
+        /** @brief Minimum (most negative) Eulerian energy density $\min_{x,y} T_{\mu\nu} n^\mu n^\nu \le 0$ ($\text{J/m}^3$, WEC violation). */
+        double alcubierreMinEnergyDensitySI{0.0};
+        /** @brief Eulerian ADM proper acceleration $a_{\text{adm}}/g_0 = (c^2/g_0)|\nabla \ln \alpha|$ (identically `0.0 G` since $\alpha \equiv 1$). */
+        double alcubierreAdmProperAccelG{0.0};
+
         // FieldGrid2D Telemetry
         double fieldEnergy{0.0};
         double fieldL2Norm{0.0};
@@ -152,14 +164,26 @@ namespace umgebung::models {
         double c204ElapsedDisplacedYears{0.0};
         /** @brief Cumulative estimated worldline divergence percentage (`~1% / 60 yrs` + VGL/Borda drift). */
         double c204WorldlineDivergencePct{0.0};
-        /** @brief Sustained cabin gravitational acceleration toward the C204 unit in Earth G's (`1.5–2.0 G`). */
+        /** @brief Sustained cabin gravitational acceleration toward the C204 unit in Earth G's (`1.5–2.0 G`, calibrated phenomenological lore ansatz). */
         double c204CabinGForce{0.0};
         /** @brief Exterior vehicle surface temperature in degrees Fahrenheit (`100–120 F` in transit). */
         double c204ExteriorTempF{72.0};
         /** @brief Effective 3+1 ADM metric $g_{00}^{\text{eff}}$ evaluated at the pilot cabin probe. */
         double c204MetricG00AtCabin{-1.0};
-        /** @brief Static-observer metric gradient $|\nabla g_{00}^{\text{local}}| = 2a/c^2$ at the pilot cabin ($\text{m}^{-1}$). */
+        /** @brief Static-observer weak-field metric gradient $|\nabla g_{00}^{\text{local}}| = 2a_{\text{cabin}}/c^2$ at the pilot cabin ($\text{m}^{-1}$). */
         double c204MetricGradG00AtCabin{0.0};
+        /** @brief 3+1 ADM lapse function $\alpha(x_{\text{cabin}}, 0, t)$ evaluated at the pilot cabin probe. */
+        double c204AdmLapseAtCabin{1.0};
+        /** @brief 2D finite-difference spatial gradient $|\nabla \ln |\alpha||$ ($\text{m}^{-1}$) computed on the GPU at the pilot cabin probe. */
+        double c204AdmGradLnAlphaAtCabin{0.0};
+        /** @brief Metric-consistent ADM Eulerian proper acceleration $a_{\text{adm}}/g_0 = (c^2/g_0)|\nabla \ln |\alpha||$ (in Earth G's) at the pilot cabin probe. */
+        double c204AdmProperAccelG{0.0};
+        /** @brief Epistemological residual $|a_{\text{adm, G}} - a_{\text{cabin, G}}|$ (in Earth G's) quantifying the gap between the ADM lapse metric and the calibrated 1.5–2.0 G lore cabin pull. */
+        double c204AdmCabinAccelResidualG{0.0};
+        /** @brief Dimensionless discrepancy ratio $a_{\text{adm, G}} / a_{\text{cabin, G}}$ (`0.0` when $a_{\text{cabin, G}} = 0$). */
+        double c204AdmCabinAccelRatio{0.0};
+        /** @brief Grid-wide peak metric-consistent ADM proper acceleration $\max_{x,y} a_{\text{adm}}(x,y)/g_0$ (in Earth G's) across the 2D GPU slice. */
+        double c204AdmPeakProperAccelG{0.0};
         /** @brief Optical horizon state label (`Normal`, `Rainbow Lensing + UV Burst`, `Total Blackout`). */
         std::string c204OpticalPhase;
         /** @brief Completed 240-second VGL baseline gravity pulse checks. */

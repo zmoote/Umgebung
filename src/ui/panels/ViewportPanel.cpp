@@ -657,7 +657,9 @@ namespace umgebung::ui {
             std::vector<float> waveA(ctx.probeWaveformA->begin(), ctx.probeWaveformA->end());
             const char* waveLabel = (ctx.primaryModelId == scene::ModelId::ThinkerTitorC204)
                 ? "Cabin Metric g_00(t) [A]"
-                : "Center Probe Ez(t) [A]";
+                : (ctx.primaryModelId == scene::ModelId::MainstreamAlcubierreGR)
+                    ? "Center ADM Metric g_00(t) [A]"
+                    : "Center Probe Ez(t) [A]";
             ImGui::PlotLines(
                 waveLabel,
                 waveA.data(),
