@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "scope": "Scenario",
+  "domain": "RadialAndScaleProfile",
+  "scenario_id": "collier_hollow_gravity_profile",
+  "name": "Alex Collier Hollow-Earth 1 THz Solar Gravity Profile vs. Solid Sphere",
+  "description": "Verbatim Defending Sacred Ground (1996, pp. 14, 173-174) radial profile comparing Andromedan 1 THz (10^12 Hz) solar-radiation gravity across a hollow Earth (R_outer = 3959 mi, D = 7918 mi >= 29.3 mi threshold, rapid weight drop at 5 mi depth, ambient glow from 10 mi to shadowless 100 mi, exact zero-gravity shell null point at 715 mi in [700, 729] mi, inverted concave interior gravity at 1430 mi depth, central inner sun) directly against Mainstream classical solid-sphere gravity.",
+  "physics_profile": {
+    "type": "Custom",
+    "default_model": "Thinker::Collier",
+    "recommended_compare_model": "Mainstream::SchwarzschildGR",
+    "integrator": "VelocityVerlet",
+    "unit_system": "MilesNormalized",
+    "timestep": 0.01,
+    "default_steps": 1,
+    "radial_scale": {
+      "sample_count": 256,
+      "range_min": 0.0,
+      "range_max": 7918.0,
+      "logarithmic_scale": false,
+      "reference_schwarzschild_radius": 1.0,
+      "reference_body_radius": 3959.0,
+      "sweep_kind": "CollierHollowGravity",
+      "x_axis_label": "Radial Distance r [miles] (0=Inner Sun, 2529=Inner Surf, 3244=Zero-G Null, 3959=Outer Surf)",
+      "y_axis_label": "Normalized Gravity g(r)/g_surf & Interior Luminosity L(d)"
+    },
+    "unified_field": {
+      "reference_light_speed": 3.0e8,
+      "collier": {
+        "observer_density": 3.0,
+        "temporal_axis": [1.0, 0.0, 0.0],
+        "hollow_outer_radius_miles": 3959.0,
+        "hollow_shell_null_depth_miles": 715.0,
+        "body_diameter_miles": 7918.0
+      }
+    }
+  },
+  "bodies": []
+}

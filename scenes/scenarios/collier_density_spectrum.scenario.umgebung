@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "scope": "Scenario",
+  "domain": "RadialAndScaleProfile",
+  "scenario_id": "collier_density_spectrum",
+  "name": "Alex Collier 11+1 Creational Densities & 73/214 Color-Sound Spectrum",
+  "description": "Verbatim Defending Sacred Ground (1996, pp. 2, 45, 48, 95, 152) analytical sweep across the 11+1 creational densities (rho in [1, 12]), plotting the exponential color-sound spectral progression anchored at N_c(3) = 73 and N_c(5) = 214 alongside the density-modulated effective speed of light c_eff(rho)/c_0, directly comparable against Mainstream constant 3rd-density baselines.",
+  "physics_profile": {
+    "type": "Custom",
+    "default_model": "Thinker::Collier",
+    "recommended_compare_model": "Mainstream::SchwarzschildGR",
+    "integrator": "VelocityVerlet",
+    "unit_system": "DensityLadder",
+    "timestep": 0.01,
+    "default_steps": 1,
+    "radial_scale": {
+      "sample_count": 256,
+      "range_min": 1.0,
+      "range_max": 12.0,
+      "logarithmic_scale": false,
+      "reference_schwarzschild_radius": 1.0,
+      "reference_body_radius": 3.0,
+      "sweep_kind": "CollierDensitySpectrum",
+      "x_axis_label": "Creational Density rho [1..12D]",
+      "y_axis_label": "Color-Sound Bands N_c(rho) & c_eff(rho)/c_0"
+    },
+    "unified_field": {
+      "reference_light_speed": 3.0e8,
+      "collier": {
+        "observer_density": 5.0,
+        "temporal_axis": [1.0, 0.0, 0.0],
+        "c_scaling_alpha": 0.25
+      }
+    }
+  },
+  "bodies": []
+}

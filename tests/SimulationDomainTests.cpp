@@ -40,6 +40,9 @@ namespace {
         // NBodyDynamics accepts orbital models and strictly rejects EM/crystal/1D-GR-only models.
         ExpectTrue(ModelRegistry::IsModelCompatibleWithDomain(ModelId::MainstreamNewtonian, SimulationDomain::NBodyDynamics), "Newtonian supports NBodyDynamics", testName);
         ExpectTrue(ModelRegistry::IsModelCompatibleWithDomain(ModelId::MainstreamDarkMatterNFW, SimulationDomain::NBodyDynamics), "NFW supports NBodyDynamics", testName);
+        ExpectTrue(ModelRegistry::IsModelCompatibleWithDomain(ModelId::ThinkerCollier, SimulationDomain::NBodyDynamics), "Collier supports NBodyDynamics", testName);
+        ExpectTrue(ModelRegistry::IsModelCompatibleWithDomain(ModelId::ThinkerCollier, SimulationDomain::FieldGrid2D), "Collier supports FieldGrid2D", testName);
+        ExpectTrue(ModelRegistry::IsModelCompatibleWithDomain(ModelId::ThinkerCollier, SimulationDomain::RadialAndScaleProfile), "Collier supports RadialAndScaleProfile", testName);
         ExpectTrue(!ModelRegistry::IsModelCompatibleWithDomain(ModelId::ThinkerPais, SimulationDomain::NBodyDynamics), "Pais rejected for NBodyDynamics", testName);
         ExpectTrue(!ModelRegistry::IsModelCompatibleWithDomain(ModelId::ThinkerVogelWillis, SimulationDomain::NBodyDynamics), "VogelWillis rejected for NBodyDynamics", testName);
         ExpectTrue(!ModelRegistry::IsModelCompatibleWithDomain(ModelId::ThinkerTitorC204, SimulationDomain::NBodyDynamics), "TitorC204 rejected for NBodyDynamics", testName);
@@ -75,6 +78,7 @@ namespace {
         ExpectTrue(ModelRegistry::FindById(ModelId::ThinkerVogelWillis)->provenance == ModelProvenance::HybridVerbatimAndAnsatz, "VogelWillis is HybridVerbatimAndAnsatz", testName);
         ExpectTrue(ModelRegistry::FindById(ModelId::ThinkerTitorC204)->provenance == ModelProvenance::HybridVerbatimAndAnsatz, "TitorC204 is HybridVerbatimAndAnsatz", testName);
         ExpectTrue(ModelRegistry::FindById(ModelId::ThinkerDanaan)->provenance == ModelProvenance::OperationalizedSpec, "Danaan is OperationalizedSpec", testName);
+        ExpectTrue(ModelRegistry::FindById(ModelId::ThinkerCollier)->provenance == ModelProvenance::HybridVerbatimAndAnsatz, "Collier is HybridVerbatimAndAnsatz", testName);
     }
 
     /**

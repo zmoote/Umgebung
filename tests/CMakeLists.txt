@@ -132,6 +132,20 @@ set_tests_properties(Models.TitorC204UnitAndMetricTests PROPERTIES
 )
 
 # ------------------------------------------------------------------------------
+# 7c. Alex Collier Andromedan 6S+3T Cosmology Verification Suite
+# ------------------------------------------------------------------------------
+add_executable(test_collier_model test_collier_model.cpp)
+umgebung_configure_test_target(test_collier_model)
+
+add_test(
+    NAME Models.Collier6S3TTests
+    COMMAND $<TARGET_FILE:test_collier_model> "${CMAKE_SOURCE_DIR}/scenes"
+)
+set_tests_properties(Models.Collier6S3TTests PROPERTIES
+    LABELS "models;thinkers;collier;physics;cuda"
+)
+
+# ------------------------------------------------------------------------------
 # 8. CLI & End-to-End Headless Batch + Simultaneous A/B Overlay Smoke Tests
 # ------------------------------------------------------------------------------
 add_test(
@@ -256,6 +270,58 @@ add_test(
 )
 set_tests_properties(Core.ExecutableHeadlessUnifiedUniverseTest PROPERTIES
     LABELS "core;smoke;unified;physics;cuda"
+)
+
+add_test(
+    NAME Core.ExecutableHeadlessCollierScenarioTest
+    COMMAND $<TARGET_FILE:Umgebung>
+            --headless
+            --scene "${CMAKE_SOURCE_DIR}/scenes/scenarios/collier_6s3t_density_shift.umgebung"
+            --model "Thinker::Collier"
+            --compare-model "Mainstream::Newtonian"
+            --steps 500
+)
+set_tests_properties(Core.ExecutableHeadlessCollierScenarioTest PROPERTIES
+    LABELS "core;smoke;thinkers;collier;ab;physics;cuda"
+)
+
+add_test(
+    NAME Core.ExecutableHeadlessCollier12DPhaseFieldTest
+    COMMAND $<TARGET_FILE:Umgebung>
+            --headless
+            --scene "${CMAKE_SOURCE_DIR}/scenes/scenarios/collier_12d_phase_field.scenario.umgebung"
+            --model "Thinker::Collier"
+            --compare-model "Thinker::Essonne"
+            --steps 180
+)
+set_tests_properties(Core.ExecutableHeadlessCollier12DPhaseFieldTest PROPERTIES
+    LABELS "core;smoke;thinkers;collier;field2d;ab;physics;cuda"
+)
+
+add_test(
+    NAME Core.ExecutableHeadlessCollierHollowGravityTest
+    COMMAND $<TARGET_FILE:Umgebung>
+            --headless
+            --scene "${CMAKE_SOURCE_DIR}/scenes/scenarios/collier_hollow_gravity_profile.scenario.umgebung"
+            --model "Thinker::Collier"
+            --compare-model "Mainstream::SchwarzschildGR"
+            --steps 1
+)
+set_tests_properties(Core.ExecutableHeadlessCollierHollowGravityTest PROPERTIES
+    LABELS "core;smoke;thinkers;collier;radial;ab"
+)
+
+add_test(
+    NAME Core.ExecutableHeadlessCollierDensitySpectrumTest
+    COMMAND $<TARGET_FILE:Umgebung>
+            --headless
+            --scene "${CMAKE_SOURCE_DIR}/scenes/scenarios/collier_density_spectrum.scenario.umgebung"
+            --model "Thinker::Collier"
+            --compare-model "Mainstream::SchwarzschildGR"
+            --steps 1
+)
+set_tests_properties(Core.ExecutableHeadlessCollierDensitySpectrumTest PROPERTIES
+    LABELS "core;smoke;thinkers;collier;radial;ab"
 )
 
 add_test(

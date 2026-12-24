@@ -145,6 +145,8 @@ set(UMGEBUNG_MODELS_THINKERS_SOURCES
     src/models/thinkers/HarameinSolver.cu
     src/models/thinkers/PaisSolver.cu
     src/models/thinkers/DanaanSolver.cu
+    src/models/thinkers/CollierSolver.cu
+    src/models/thinkers/CollierField2DSolver.cu
     src/models/thinkers/VogelWillisSolver.cu
     src/models/thinkers/TitorC204FlightController.cpp
     src/models/thinkers/TitorC204Solver.cu

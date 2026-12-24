@@ -78,6 +78,8 @@ namespace umgebung::models {
         std::string m_solverName;
         scene::RadialScaleConfig m_config{};
         scene::TitorC204Params m_c204Params{};
+        scene::CollierParams m_collierParams{};
+        double m_refLightSpeed{3.0e8};
 
         bool m_initialized{false};
         std::uint64_t m_stepCount{0ULL};

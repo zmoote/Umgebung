@@ -752,6 +752,17 @@ namespace umgebung::core {
                 m_latestDiagnostics.totalLinearMomentum.Norm(),
                 m_latestDiagnostics.totalAngularMomentum.Norm()
             );
+            if (m_latestDiagnostics.hasCollierTelemetry) {
+                spdlog::info(
+                    "  Collier 6S+3T (A)  -> <rho>={:.3f}D | ColorBands={:.1f} | f_coh={:.1f}% (10%-Lock={}) | <c_eff>={:.4g} | Drift_t={:.4g}",
+                    m_latestDiagnostics.collierMeanDensity,
+                    m_latestDiagnostics.collierActiveColorBandCount,
+                    m_latestDiagnostics.collierCoherentFraction * 100.0,
+                    m_latestDiagnostics.collierCollectiveThresholdActive ? "ACTIVE" : "OFF",
+                    m_latestDiagnostics.collierMeanEffectiveLightSpeed,
+                    m_latestDiagnostics.collierTemporalDriftNorm
+                );
+            }
             if (m_abMetrics.active) {
                 spdlog::info(
                     "  Simultaneous A/B   -> maxDeltaR={:.6g}, rmsDeltaR={:.6g}, maxDeltaV={:.6g}, deltaE={:.6g}, maxDeltaTau={:.6g}",
@@ -789,6 +800,18 @@ namespace umgebung::core {
                     m_latestDiagnostics.alcubierreMaxYorkExpansion,
                     m_latestDiagnostics.alcubierreMinEnergyDensitySI,
                     m_latestDiagnostics.alcubierreAdmProperAccelG
+                );
+            } else if (m_latestDiagnostics.hasCollierTelemetry) {
+                spdlog::info(
+                    "  Final Collier 2D (A)-> <rho>={:.3f}D | ColorBands={:.1f} | f_coh={:.1f}% (10%-Lock={}) | FearW={:.3f} | eMembrane={:.3f} | Drift_t={:.4g} | GravGate(>=29.3mi)={}",
+                    m_latestDiagnostics.collierMeanDensity,
+                    m_latestDiagnostics.collierActiveColorBandCount,
+                    m_latestDiagnostics.collierCoherentFraction * 100.0,
+                    m_latestDiagnostics.collierCollectiveThresholdActive ? "ACTIVE" : "OFF",
+                    m_latestDiagnostics.collierMeanFearWeight,
+                    m_latestDiagnostics.collierMeanMembraneElectrons,
+                    m_latestDiagnostics.collierTemporalDriftNorm,
+                    m_latestDiagnostics.collierGravityGateActive ? "ON" : "OFF"
                 );
             } else {
                 spdlog::info(
@@ -901,6 +924,21 @@ namespace umgebung::core {
                     {"max_york_expansion_inv_m", m_latestDiagnostics.alcubierreMaxYorkExpansion},
                     {"min_energy_density_j_m3", m_latestDiagnostics.alcubierreMinEnergyDensitySI},
                     {"adm_proper_accel_g", m_latestDiagnostics.alcubierreAdmProperAccelG}
+                };
+            }
+
+            if (m_latestDiagnostics.hasCollierTelemetry) {
+                report["collier"] = {
+                    {"mean_density", m_latestDiagnostics.collierMeanDensity},
+                    {"coherent_fraction", m_latestDiagnostics.collierCoherentFraction},
+                    {"collective_threshold_active", m_latestDiagnostics.collierCollectiveThresholdActive},
+                    {"active_color_band_count", m_latestDiagnostics.collierActiveColorBandCount},
+                    {"temporal_drift_norm", m_latestDiagnostics.collierTemporalDriftNorm},
+                    {"mean_effective_light_speed", m_latestDiagnostics.collierMeanEffectiveLightSpeed},
+                    {"mean_fear_weight", m_latestDiagnostics.collierMeanFearWeight},
+                    {"mean_membrane_electrons", m_latestDiagnostics.collierMeanMembraneElectrons},
+                    {"gravity_gate_active_29_3_mi", m_latestDiagnostics.collierGravityGateActive},
+                    {"mean_local_proper_time", m_latestDiagnostics.meanLocalProperTime}
                 };
             }
 

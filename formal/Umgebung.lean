@@ -7,6 +7,7 @@ import Umgebung.Mainstream.AlcubierreGR
 import Umgebung.Unified.ThinkersModels
 import Umgebung.Unified.FlowerOfLife
 import Umgebung.Unified.TitorC204
+import Umgebung.Unified.CollierCosmology
 
 /-!
 # Umgebung Formal Verification Root Module (`Umgebung`)
@@ -39,4 +40,11 @@ This root library aggregates all formal verification specifications and
    duality & Van Den Broeck shaping unity, Kerr-Newman extremal/Schwarzschild
    horizon identities, weak-field potential recovery, and Borda 3-computer
    consensus unanimity.
+8. `Umgebung.Unified.CollierCosmology` — Formalized Alex Collier Andromedan
+   cosmology (`Defending Sacred Ground`): `R^{6,3}` metric diagonal limit &
+   `(6,3)` mixing determinant invariance, 9D -> 3D observer projection & parallel
+   zero-drift temporal invariants, 73/214 color-sound geometric mean, 11+1
+   density ceiling saturation, 1 THz hollow-planet zero-G shell & inner-surface
+   gravity inversion, invisible membrane autocatalytic feedback, and Love/Fear
+   antisymmetry.
 -/

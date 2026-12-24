@@ -171,6 +171,36 @@ namespace umgebung::scene {
             return false;
         }
 
+        // Validate Alex Collier 6S+3T parameter invariants.
+        const auto& col = physicsProfile.unifiedField.collier;
+        const double tAxisNormSq =
+            (col.temporalAxis[0] * col.temporalAxis[0]) +
+            (col.temporalAxis[1] * col.temporalAxis[1]) +
+            (col.temporalAxis[2] * col.temporalAxis[2]);
+        if (!std::isfinite(col.observerDensity) || col.observerDensity < 1.0 || col.observerDensity > 12.0 ||
+            !std::isfinite(col.temporalAxis[0]) || !std::isfinite(col.temporalAxis[1]) ||
+            !std::isfinite(col.temporalAxis[2]) || tAxisNormSq <= 0.0 ||
+            !std::isfinite(col.spaceTimeMixingAngle) ||
+            !std::isfinite(col.blackHoleEmanationStrength) || col.blackHoleEmanationStrength < 0.0 ||
+            !std::isfinite(col.collectiveIntentThreshold) || col.collectiveIntentThreshold < 0.0 ||
+            col.collectiveIntentThreshold > 1.0 ||
+            !std::isfinite(col.cScalingAlpha) ||
+            !std::isfinite(col.intentCoherenceThreshold) || col.intentCoherenceThreshold < 0.0 ||
+            col.intentCoherenceThreshold > 1.0 ||
+            !std::isfinite(col.intentCohesionCoupling) || col.intentCohesionCoupling < 0.0 ||
+            !std::isfinite(col.phaseLockAngularRate) || col.phaseLockAngularRate < 0.0 ||
+            !std::isfinite(col.coherenceGrowthRate) || col.coherenceGrowthRate < 0.0 ||
+            !std::isfinite(col.higherDimSeedScale) || col.higherDimSeedScale < 0.0 ||
+            !std::isfinite(col.hollowOuterRadiusMiles) || col.hollowOuterRadiusMiles <= 0.0 ||
+            !std::isfinite(col.hollowShellNullDepthMiles) || col.hollowShellNullDepthMiles <= 0.0 ||
+            !std::isfinite(col.bodyDiameterMiles) || col.bodyDiameterMiles < 0.0 ||
+            !std::isfinite(col.fearWeightCoupling) || col.fearWeightCoupling < 0.0 ||
+            !std::isfinite(col.membraneIntentBarrier) || col.membraneIntentBarrier < 0.0 ||
+            !std::isfinite(col.membraneAutocatalyticFeedback) || col.membraneAutocatalyticFeedback < 0.0) {
+            outError = "Unified field 'collier' requires finite parameters with observer_density in [1, 12], non-zero temporal_axis, collective_intent_threshold in [0, 1], and non-negative couplings.";
+            return false;
+        }
+
         std::unordered_set<std::string> seenIds;
         seenIds.reserve(bodies.size());
 
@@ -352,6 +382,30 @@ namespace umgebung::scene {
                         {"kerr_charge_param", uf.titorC204.kerrChargeParam},
                         {"tipler_cylinder_param_ar", uf.titorC204.tiplerCylinderParamAR},
                         {"simulate_single_computer_failure", uf.titorC204.simulateSingleComputerFailure}
+                    }},
+                    {"collier", {
+                        {"observer_density", uf.collier.observerDensity},
+                        {"temporal_axis", nlohmann::json::array({
+                            uf.collier.temporalAxis[0],
+                            uf.collier.temporalAxis[1],
+                            uf.collier.temporalAxis[2]
+                        })},
+                        {"space_time_mixing_angle", uf.collier.spaceTimeMixingAngle},
+                        {"black_hole_emanation_strength", uf.collier.blackHoleEmanationStrength},
+                        {"collective_intent_threshold", uf.collier.collectiveIntentThreshold},
+                        {"c_scaling_alpha", uf.collier.cScalingAlpha},
+                        {"intent_coherence_threshold", uf.collier.intentCoherenceThreshold},
+                        {"intent_cohesion_coupling", uf.collier.intentCohesionCoupling},
+                        {"phase_lock_angular_rate", uf.collier.phaseLockAngularRate},
+                        {"coherence_growth_rate", uf.collier.coherenceGrowthRate},
+                        {"higher_dim_seed_scale", uf.collier.higherDimSeedScale},
+                        {"field_mode", uf.collier.fieldMode},
+                        {"hollow_outer_radius_miles", uf.collier.hollowOuterRadiusMiles},
+                        {"hollow_shell_null_depth_miles", uf.collier.hollowShellNullDepthMiles},
+                        {"body_diameter_miles", uf.collier.bodyDiameterMiles},
+                        {"fear_weight_coupling", uf.collier.fearWeightCoupling},
+                        {"membrane_intent_barrier", uf.collier.membraneIntentBarrier},
+                        {"membrane_autocatalytic_feedback", uf.collier.membraneAutocatalyticFeedback}
                     }}
                 }}
             }},
@@ -563,6 +617,34 @@ namespace umgebung::scene {
                         dst.titorC204.kerrChargeParam = tc.value("kerr_charge_param", 0.45);
                         dst.titorC204.tiplerCylinderParamAR = tc.value("tipler_cylinder_param_ar", 0.75);
                         dst.titorC204.simulateSingleComputerFailure = tc.value("simulate_single_computer_failure", false);
+                    }
+
+                    if (uf.contains("collier") && uf["collier"].is_object()) {
+                        const auto& col = uf["collier"];
+                        dst.collier.observerDensity = col.value("observer_density", 3.0);
+                        if (col.contains("temporal_axis")) {
+                            Vec3d axisVec{};
+                            if (!JsonToVec3(col["temporal_axis"], axisVec, "unified_field.collier.temporal_axis", outError)) {
+                                return false;
+                            }
+                            dst.collier.temporalAxis = {axisVec.x, axisVec.y, axisVec.z};
+                        }
+                        dst.collier.spaceTimeMixingAngle = col.value("space_time_mixing_angle", 0.0);
+                        dst.collier.blackHoleEmanationStrength = col.value("black_hole_emanation_strength", 0.25);
+                        dst.collier.collectiveIntentThreshold = col.value("collective_intent_threshold", 0.10);
+                        dst.collier.cScalingAlpha = col.value("c_scaling_alpha", 0.15);
+                        dst.collier.intentCoherenceThreshold = col.value("intent_coherence_threshold", 0.75);
+                        dst.collier.intentCohesionCoupling = col.value("intent_cohesion_coupling", 0.15);
+                        dst.collier.phaseLockAngularRate = col.value("phase_lock_angular_rate", 0.35);
+                        dst.collier.coherenceGrowthRate = col.value("coherence_growth_rate", 0.12);
+                        dst.collier.higherDimSeedScale = col.value("higher_dim_seed_scale", 0.25);
+                        dst.collier.fieldMode = col.value("field_mode", std::string("BlackHole12DPhaseGrid"));
+                        dst.collier.hollowOuterRadiusMiles = col.value("hollow_outer_radius_miles", 3959.0);
+                        dst.collier.hollowShellNullDepthMiles = col.value("hollow_shell_null_depth_miles", 715.0);
+                        dst.collier.bodyDiameterMiles = col.value("body_diameter_miles", 0.0);
+                        dst.collier.fearWeightCoupling = col.value("fear_weight_coupling", 0.45);
+                        dst.collier.membraneIntentBarrier = col.value("membrane_intent_barrier", 0.35);
+                        dst.collier.membraneAutocatalyticFeedback = col.value("membrane_autocatalytic_feedback", 0.25);
                     }
                 }
             }

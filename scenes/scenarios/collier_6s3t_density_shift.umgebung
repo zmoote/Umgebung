@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "scope": "Scenario",
+  "domain": "NBodyDynamics",
+  "scenario_id": "collier_6s3t_density_shift",
+  "name": "Alex Collier 6S+3T Collective Density Shift (10% Threshold)",
+  "description": "Andromedan cosmology 6S+3T scenario featuring a central 12th-density black-hole emanation portal and 11 orbiting entities. Initially only the central portal exceeds the intent coherence threshold (1/12 = 8.33% < 10%). As 12th-density black-hole emanation drives upward vibrational density and coherence entrainment, inner orbiting entities cross the 10% collective threshold, triggering global resonant temporal phase-locking into an alternate probable reality stream.",
+  "physics_profile": {
+    "type": "Custom",
+    "default_model": "Thinker::Collier",
+    "recommended_compare_model": "Mainstream::Newtonian",
+    "integrator": "VelocityVerlet",
+    "unit_system": "Normalized",
+    "timestep": 0.005,
+    "default_steps": 1500,
+    "mainstream_gravity": {
+      "gravitational_constant": 1.0,
+      "softening_length": 0.02
+    },
+    "dark_matter_nfw": {
+      "characteristic_density_rho0": 0.0,
+      "scale_radius_rs": 2.0
+    },
+    "unified_field": {
+      "harmonic_vacuum_density": 5.155e96,
+      "reference_light_speed": 100.0,
+      "aether_vortex_enabled": false,
+      "aether_vortex_critical_radius": 1.0,
+      "aether_vortex_scale_height": 2.0,
+      "aether_vortex_vertical_field_gz": 0.0,
+      "love_binding_coupling": 0.0,
+      "phryll_field_amplitude": 0.0,
+      "base_vibrational_density": 3.0,
+      "non_linear_time_enabled": true,
+      "collier": {
+        "observer_density": 3.0,
+        "temporal_axis": [1.0, 0.0, 0.0],
+        "space_time_mixing_angle": 0.12,
+        "black_hole_emanation_strength": 0.45,
+        "collective_intent_threshold": 0.10,
+        "c_scaling_alpha": 0.15,
+        "intent_coherence_threshold": 0.75,
+        "intent_cohesion_coupling": 0.15,
+        "phase_lock_angular_rate": 0.40,
+        "coherence_growth_rate": 0.35,
+        "higher_dim_seed_scale": 0.20
+      }
+    }
+  },
+  "bodies": [
+    {
+      "id": "source_black_hole_12d",
+      "name": "12th-Density Black-Hole Portal",
+      "category": "BlackHole",
+      "scale_tier": "Galaxy",
+      "parent_id": "",
+      "mass": 1.0,
+      "radius": 0.16,
+      "position": [0.0, 0.0, 0.0],
+      "velocity": [0.0, 0.0, 0.0],
+      "unified_properties": {
+        "vibrational_density": 12.0,
+        "consciousness_coherence": 1.0,
+        "phryll_charge": 12.0
+      }
+    },
+    {
+      "id": "orbiter_inner_01",
+      "name": "Inner Resonant World 1",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.04,
+      "position": [1.0, 0.0, 0.0],
+      "velocity": [0.0, 1.0, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.2,
+        "consciousness_coherence": 0.69,
+        "phryll_charge": 1.0
+      }
+    },
+    {
+      "id": "orbiter_inner_02",
+      "name": "Inner Resonant World 2",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.04,
+      "position": [-0.6, 1.0392304845, 0.0],
+      "velocity": [-0.790569415, -0.4564354646, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.1,
+        "consciousness_coherence": 0.66,
+        "phryll_charge": 1.0
+      }
+    },
+    {
+      "id": "orbiter_inner_03",
+      "name": "Inner Resonant World 3",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.04,
+      "position": [-0.7, -1.2124355653, 0.0],
+      "velocity": [0.7319250547, -0.4225771274, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.05,
+        "consciousness_coherence": 0.63,
+        "phryll_charge": 0.8
+      }
+    },
+    {
+      "id": "orbiter_mid_04",
+      "name": "Mid-Ring World 4",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.04,
+      "position": [1.8, 0.0, 0.0],
+      "velocity": [0.0, 0.7453559925, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.0,
+        "consciousness_coherence": 0.45,
+        "phryll_charge": 0.5
+      }
+    },
+    {
+      "id": "orbiter_mid_05",
+      "name": "Mid-Ring World 5",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.04,
+      "position": [0.0, 2.1, 0.0],
+      "velocity": [-0.6900655593, 0.0, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.0,
+        "consciousness_coherence": 0.40,
+        "phryll_charge": 0.5
+      }
+    },
+    {
+      "id": "orbiter_mid_06",
+      "name": "Mid-Ring World 6",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.04,
+      "position": [-2.4, 0.0, 0.0],
+      "velocity": [0.0, -0.6454972244, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.0,
+        "consciousness_coherence": 0.35,
+        "phryll_charge": 0.4
+      }
+    },
+    {
+      "id": "orbiter_outer_07",
+      "name": "Outer World 7",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.035,
+      "position": [0.0, -2.8, 0.0],
+      "velocity": [0.5976143047, 0.0, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.0,
+        "consciousness_coherence": 0.30,
+        "phryll_charge": 0.3
+      }
+    },
+    {
+      "id": "orbiter_outer_08",
+      "name": "Outer World 8",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.035,
+      "position": [2.2627416998, 2.2627416998, 0.0],
+      "velocity": [-0.3952847075, 0.3952847075, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.0,
+        "consciousness_coherence": 0.25,
+        "phryll_charge": 0.2
+      }
+    },
+    {
+      "id": "orbiter_outer_09",
+      "name": "Outer World 9",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.035,
+      "position": [-2.5455844123, 2.5455844123, 0.0],
+      "velocity": [-0.3726779962, -0.3726779962, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.0,
+        "consciousness_coherence": 0.20,
+        "phryll_charge": 0.2
+      }
+    },
+    {
+      "id": "orbiter_outer_10",
+      "name": "Outer World 10",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.035,
+      "position": [-2.8284271247, -2.8284271247, 0.0],
+      "velocity": [0.3535533906, -0.3535533906, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.0,
+        "consciousness_coherence": 0.18,
+        "phryll_charge": 0.1
+      }
+    },
+    {
+      "id": "orbiter_outer_11",
+      "name": "Outer World 11",
+      "category": "Planet",
+      "scale_tier": "Planet",
+      "parent_id": "source_black_hole_12d",
+      "mass": 1.0e-5,
+      "radius": 0.035,
+      "position": [3.1819805153, -3.1819805153, 0.0],
+      "velocity": [0.3333333333, 0.3333333333, 0.0],
+      "unified_properties": {
+        "vibrational_density": 3.0,
+        "consciousness_coherence": 0.15,
+        "phryll_charge": 0.1
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@
  */
 
 #include "umgebung/models/RadialScaleProfileSolver.hpp"
+#include "umgebung/models/thinkers/CollierModel.hpp"
 #include "umgebung/models/thinkers/EssonneModel.hpp"
 #include "umgebung/models/thinkers/HarameinModel.hpp"
 #include "umgebung/models/thinkers/TitorC204Model.hpp"
@@ -35,6 +36,10 @@ namespace umgebung::models {
                 m_profileType = scene::PhysicsProfileType::Custom;
                 m_solverName = "Thinker::TitorC204 (C204 Phenomenological Metric g_00^eff & Cabin G-Force Profile)";
                 break;
+            case scene::ModelId::ThinkerCollier:
+                m_profileType = scene::PhysicsProfileType::Custom;
+                m_solverName = "Thinker::Collier (11+1 Density Color-Sound Spectrum & Hollow-Planet 1 THz Gravity)";
+                break;
             default:
                 m_profileType = scene::PhysicsProfileType::Mainstream;
                 m_solverName = "Radial & Scale Analytical Profile Solver";
@@ -57,6 +62,8 @@ namespace umgebung::models {
 
         m_config = scene.physicsProfile.radialScale;
         m_c204Params = scene.physicsProfile.unifiedField.titorC204;
+        m_collierParams = scene.physicsProfile.unifiedField.collier;
+        m_refLightSpeed = scene.physicsProfile.unifiedField.referenceLightSpeed;
         if (m_config.sampleCount < 8U || m_config.rangeMax <= m_config.rangeMin) {
             spdlog::error("RadialScaleProfileSolver::Initialize failed: invalid radial_scale bounds.");
             return false;
@@ -103,6 +110,8 @@ namespace umgebung::models {
 
         const bool isMassScale = (m_config.sweepKind == "HolographicMassScale");
         const bool isC204Metric = (m_config.sweepKind == "C204MetricProfile");
+        const bool isCollierDensity = (m_config.sweepKind == "CollierDensitySpectrum");
+        const bool isCollierHollow = (m_config.sweepKind == "CollierHollowGravity");
         m_snapshot.logarithmicY = isMassScale;
 
         const double logMin = m_config.logarithmicScale ? std::log10(m_config.rangeMin) : 0.0;
@@ -182,6 +191,63 @@ namespace umgebung::models {
                     m_snapshot.secondaryYLabel = "Unscreened 1/r^2 Gravity (1.85 G @ 1.8m) [G]";
                     sumP += std::max(0.0, -g00GR);
                     sumC += std::min(unscreenedG, 10.0);
+                }
+            } else if (isCollierDensity || (m_modelId == scene::ModelId::ThinkerCollier && !isCollierHollow)) {
+                // Verbatim Alex Collier 11+1 creational density sweep (x = rho in [1, 12]):
+                // Primary: Color-sound band count N_c(rho) = 73 * (214/73)^((rho-3)/2)
+                // Secondary: Variable effective light speed ratio c_eff(rho) / c_0 (at kappa = 1).
+                if (m_modelId == scene::ModelId::ThinkerCollier) {
+                    const double nc = ComputeCollierColorBandCount(x);
+                    const double cRatio = ComputeCollierEffectiveLightSpeed(
+                        1.0, m_collierParams.cScalingAlpha, x, 1.0
+                    );
+                    m_snapshot.primaryYValues[k] = nc;
+                    m_snapshot.secondaryYValues[k] = cRatio;
+                    m_snapshot.primaryYLabel = "Collier Color-Sound Bands N_c(rho) [3D=73, 5D=214]";
+                    m_snapshot.secondaryYLabel = "Collier c_eff(rho)/c_0";
+                    sumP += ComputeCollierDensityResistance(x);
+                    sumC += cRatio;
+                } else {
+                    // Classical 3D mainstream constant baseline (73 visible bands, c = c_0 constant).
+                    m_snapshot.primaryYValues[k] = collier_constants::kColorBandsAt3D;
+                    m_snapshot.secondaryYValues[k] = 1.0;
+                    m_snapshot.primaryYLabel = "Mainstream Constant 3D Spectrum (73)";
+                    m_snapshot.secondaryYLabel = "Mainstream Constant Light Speed (c/c_0 = 1)";
+                    sumP += 1.0;
+                    sumC += 1.0;
+                }
+            } else if (isCollierHollow) {
+                // Verbatim Alex Collier hollow-planet 1 THz solar-radiation gravity sweep
+                // (x = radial coordinate r in miles from 0 [Inner Sun] through R_outer [3959 mi] to exterior):
+                // Directly compares Collier's zero-G shell null at depth 700-729 mi & inverted inner
+                // surface gravity against classical uniform-density solid-sphere gravity!
+                const double outerR = m_collierParams.hollowOuterRadiusMiles;
+                const double nullD = m_collierParams.hollowShellNullDepthMiles;
+                const double diam = (m_collierParams.bodyDiameterMiles > 0.0)
+                    ? m_collierParams.bodyDiameterMiles
+                    : (2.0 * outerR);
+                if (m_modelId == scene::ModelId::ThinkerCollier) {
+                    const double gSigned = ComputeCollierHollowPlanetGravity(x, outerR, nullD, diam);
+                    const double depth = outerR - x;
+                    const double lum = (depth > 0.0) ? ComputeCollierHollowInteriorLuminosity(depth) : 0.0;
+                    m_snapshot.primaryYValues[k] = gSigned;
+                    m_snapshot.secondaryYValues[k] = lum;
+                    m_snapshot.primaryYLabel = "Collier Hollow 1 THz Gravity g(r)/g_surf [Null @ d=715mi]";
+                    m_snapshot.secondaryYLabel = "Interior Diffuse Luminosity L(d) [10->100mi]";
+                    sumP += std::abs(gSigned);
+                    sumC += lum;
+                } else {
+                    // Classical solid-sphere Newtonian/weak-GR radial gravity:
+                    // linear g(r) = r/R inside (vanishing only at r=0), (R/r)^2 outside!
+                    const double gSolid = (x < outerR)
+                        ? (x / outerR)
+                        : ((outerR / std::max(x, 1.0e-9)) * (outerR / std::max(x, 1.0e-9)));
+                    m_snapshot.primaryYValues[k] = gSolid;
+                    m_snapshot.secondaryYValues[k] = 0.0;
+                    m_snapshot.primaryYLabel = "Mainstream Solid-Sphere Gravity g(r)/g_surf";
+                    m_snapshot.secondaryYLabel = "Mainstream Interior Luminosity (0)";
+                    sumP += gSolid;
+                    sumC += 0.0;
                 }
             } else {
                 // Radial horizon sweep: x = r / R_s (or physical r with referenceSchwarzschildRadius).
@@ -266,6 +332,18 @@ namespace umgebung::models {
         outDiagnostics.meanVacuumPressureRatio = m_meanPressureRatio;
         outDiagnostics.meanLocalLightSpeedRatio = m_meanLightSpeedRatio;
         outDiagnostics.meanHolographicPhi = m_meanHolographicPhi;
+        if (m_modelId == scene::ModelId::ThinkerCollier) {
+            const double diam = (m_collierParams.bodyDiameterMiles > 0.0)
+                ? m_collierParams.bodyDiameterMiles
+                : (2.0 * m_collierParams.hollowOuterRadiusMiles);
+            outDiagnostics.hasCollierTelemetry = true;
+            outDiagnostics.collierMeanDensity = m_collierParams.observerDensity;
+            outDiagnostics.collierActiveColorBandCount =
+                thinkers::ComputeCollierColorBandCount(m_collierParams.observerDensity);
+            outDiagnostics.collierMeanEffectiveLightSpeed = m_refLightSpeed * m_meanLightSpeedRatio;
+            outDiagnostics.collierGravityGateActive =
+                (thinkers::ComputeCollierGravityBodyGate(diam) > 0.0);
+        }
         outDiagnostics.solverSummary = m_solverName;
         return true;
     }

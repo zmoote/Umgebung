@@ -325,9 +325,11 @@ namespace umgebung::ui {
             (domain == scene::SimulationDomain::FieldGrid2D &&
              (ctx.primaryModelId == scene::ModelId::ThinkerVogelWillis ||
               ctx.primaryModelId == scene::ModelId::ThinkerPais ||
-              ctx.primaryModelId == scene::ModelId::ThinkerTitorC204)) ||
+              ctx.primaryModelId == scene::ModelId::ThinkerTitorC204 ||
+              ctx.primaryModelId == scene::ModelId::ThinkerCollier)) ||
             (domain == scene::SimulationDomain::NBodyDynamics &&
-             ctx.primaryModelId == scene::ModelId::ThinkerDanaan);
+             (ctx.primaryModelId == scene::ModelId::ThinkerDanaan ||
+              ctx.primaryModelId == scene::ModelId::ThinkerCollier));
 
         if (hasSpecialControls && ImGui::CollapsingHeader("Device & Ansatz Controls", ImGuiTreeNodeFlags_DefaultOpen)) {
             if (domain == scene::SimulationDomain::FieldGrid2D &&
@@ -399,6 +401,45 @@ namespace umgebung::ui {
                     if (ctx.onSceneParametersChanged) {
                         ctx.onSceneParametersChanged();
                     }
+                }
+            } else if (ctx.primaryModelId == scene::ModelId::ThinkerCollier &&
+                       (domain == scene::SimulationDomain::NBodyDynamics ||
+                        domain == scene::SimulationDomain::FieldGrid2D)) {
+                auto& col = activeScene.physicsProfile.unifiedField.collier;
+                bool collierChanged = false;
+                if (domain == scene::SimulationDomain::FieldGrid2D) {
+                    int modeIdx = (col.fieldMode == "HollowPlanetGravitySlice") ? 1 : 0;
+                    static constexpr const char* kCollierModes[] = {
+                        "12D Black-Hole Aquamarine Phase Field",
+                        "Hollow-Planet 1 THz Gravity Slice"
+                    };
+                    if (ImGui::Combo("Collier 2D Mode", &modeIdx, kCollierModes, 2)) {
+                        col.fieldMode = (modeIdx == 1) ? "HollowPlanetGravitySlice" : "BlackHole12DPhaseGrid";
+                        collierChanged = true;
+                    }
+                }
+                float obsRho = static_cast<float>(col.observerDensity);
+                if (ImGui::SliderFloat("Observer Density", &obsRho, 1.0f, 12.0f, "%.2f D")) {
+                    col.observerDensity = static_cast<double>(obsRho);
+                    collierChanged = true;
+                }
+                float mixRad = static_cast<float>(col.spaceTimeMixingAngle);
+                if (ImGui::SliderFloat("ST Mixing (rad)", &mixRad, -1.57f, 1.57f, "%.3f")) {
+                    col.spaceTimeMixingAngle = static_cast<double>(mixRad);
+                    collierChanged = true;
+                }
+                float eman = static_cast<float>(col.blackHoleEmanationStrength);
+                if (ImGui::SliderFloat("12D Emanation", &eman, 0.0f, 2.0f, "%.3f")) {
+                    col.blackHoleEmanationStrength = static_cast<double>(eman);
+                    collierChanged = true;
+                }
+                float thresh = static_cast<float>(col.collectiveIntentThreshold);
+                if (ImGui::SliderFloat("Collective Threshold", &thresh, 0.01f, 0.50f, "%.2f")) {
+                    col.collectiveIntentThreshold = static_cast<double>(thresh);
+                    collierChanged = true;
+                }
+                if (collierChanged && ctx.onSceneParametersChanged) {
+                    ctx.onSceneParametersChanged();
                 }
             }
         }
@@ -508,6 +549,23 @@ namespace umgebung::ui {
                 }
                 if (diag.vogelCrystalSinging) {
                     ImGui::TextColored(ImVec4(1.0f, 0.25f, 0.25f, 1.0f), "WARNING: CRYSTAL SINGING THRESHOLD!");
+                }
+                if (diag.hasCollierTelemetry) {
+                    ImGui::Separator();
+                    ImGui::TextColored(ImVec4(0.55f, 0.90f, 1.0f, 1.0f), "Alex Collier 6S+3T Cosmology");
+                    ImGui::Text("Mean Density : %.3f D | Bands: %.1f", diag.collierMeanDensity, diag.collierActiveColorBandCount);
+                    ImGui::TextColored(
+                        diag.collierCollectiveThresholdActive
+                            ? ImVec4(0.45f, 0.95f, 0.65f, 1.0f)
+                            : ImVec4(0.85f, 0.85f, 0.92f, 1.0f),
+                        "Coherent Frac: %.1f%% [%s]",
+                        diag.collierCoherentFraction * 100.0,
+                        diag.collierCollectiveThresholdActive ? "10% LOCK ACTIVE" : "BELOW THRESHOLD"
+                    );
+                    ImGui::Text("Mean c_eff   : %.4g | Drift_t: %.4e", diag.collierMeanEffectiveLightSpeed, diag.collierTemporalDriftNorm);
+                    ImGui::Text("Fear Weight  : %.3f | Membrane e-: %.3f", diag.collierMeanFearWeight, diag.collierMeanMembraneElectrons);
+                    ImGui::Text("1 THz Gate   : %s (D >= 29.3 mi)", diag.collierGravityGateActive ? "ACTIVE" : "BELOW 29.3 MI");
+                    ImGui::Text("Mean Tau     : %.5f (dTau/dL=%.4f)", diag.meanLocalProperTime, diag.meanLocalTimeRate);
                 }
                 if (diag.hasC204Telemetry) {
                     ImGui::Separator();

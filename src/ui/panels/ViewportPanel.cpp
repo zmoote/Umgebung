@@ -659,7 +659,9 @@ namespace umgebung::ui {
                 ? "Cabin Metric g_00(t) [A]"
                 : (ctx.primaryModelId == scene::ModelId::MainstreamAlcubierreGR)
                     ? "Center ADM Metric g_00(t) [A]"
-                    : "Center Probe Ez(t) [A]";
+                    : (ctx.primaryModelId == scene::ModelId::ThinkerCollier)
+                        ? "Collier Mid-Field Probe [A]"
+                        : "Center Probe Ez(t) [A]";
             ImGui::PlotLines(
                 waveLabel,
                 waveA.data(),
@@ -776,6 +778,19 @@ namespace umgebung::ui {
             drawLandmark(tc.cabinProbeDistanceM, "Cabin 1.8m", IM_COL32(150, 255, 175, 210));
             drawLandmark(tc.massOffsetM, "Mass Offset 5m", IM_COL32(255, 215, 120, 210));
             drawLandmark(tc.envelopeHalfLengthA + tc.envelopeOffsetXM, "Fwd Boundary", IM_COL32(130, 240, 255, 210));
+        } else if (ctx.activeScene->physicsProfile.radialScale.sweepKind == "CollierDensitySpectrum") {
+            drawLandmark(3.0, "3D (73)", IM_COL32(150, 255, 175, 210));
+            drawLandmark(4.0, "4D", IM_COL32(255, 215, 120, 210));
+            drawLandmark(5.0, "5D (214)", IM_COL32(130, 240, 255, 210));
+            drawLandmark(12.0, "12D Aquamarine", IM_COL32(110, 255, 235, 220));
+        } else if (ctx.activeScene->physicsProfile.radialScale.sweepKind == "CollierHollowGravity") {
+            const auto& col = ctx.activeScene->physicsProfile.unifiedField.collier;
+            const double outerR = col.hollowOuterRadiusMiles;
+            const double nullR = outerR - col.hollowShellNullDepthMiles;
+            const double innerR = outerR - 2.0 * col.hollowShellNullDepthMiles;
+            drawLandmark(innerR, "Inner Surf", IM_COL32(255, 180, 110, 210));
+            drawLandmark(nullR, "Zero-G Null (715mi)", IM_COL32(110, 255, 235, 220));
+            drawLandmark(outerR, "Outer Surf", IM_COL32(150, 255, 175, 210));
         } else {
             const double Rs = ctx.activeScene->physicsProfile.radialScale.referenceSchwarzschildRadius;
             drawLandmark(Rs, "GR Rs", IM_COL32(255, 130, 130, 190));

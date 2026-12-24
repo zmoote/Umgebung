@@ -217,6 +217,28 @@ namespace umgebung::models {
         /** @brief Kerr equatorial retrograde circular photon orbit radius $r_2 / M$ (Pohlman `US20060073976A1`). */
         double c204KerrRetrogradePhotonR{0.0};
 
+        // Tier 2 Alex Collier (Andromedan 6S+3T Cosmology & 11+1 Densities) Telemetry
+        /** @brief True when the active solver populates Alex Collier 6S+3T telemetry fields. */
+        bool hasCollierTelemetry{false};
+        /** @brief Population mean vibrational density $\bar{\rho} \in [1, 12]$. */
+        double collierMeanDensity{3.0};
+        /** @brief Fraction $f_{\text{coh}} \in [0, 1]$ of entities meeting the intent coherence threshold. */
+        double collierCoherentFraction{0.0};
+        /** @brief True once the collective coherence threshold ($f_{\text{coh}} \ge \eta_{\text{crit}}$, default 10%) is active. */
+        bool collierCollectiveThresholdActive{false};
+        /** @brief Active spectral color-band count $N_c(\bar{\rho}) = 73 \cdot (214/73)^{(\bar{\rho} - 3)/2}$. */
+        double collierActiveColorBandCount{73.0};
+        /** @brief Mean orthogonal 3D temporal drift norm $\|\mathbf{t}_i - (\mathbf{t}_i \cdot \hat{\mathbf{n}}_t)\hat{\mathbf{n}}_t\|$. */
+        double collierTemporalDriftNorm{0.0};
+        /** @brief Population mean variable effective speed of light $\bar{c}_{\text{eff}}$. */
+        double collierMeanEffectiveLightSpeed{0.0};
+        /** @brief Mean accumulated fear-resistance "weight" across pockets resisting the 12D frequency rise. */
+        double collierMeanFearWeight{0.0};
+        /** @brief Mean autocatalytic electron/matter condensation density across the invisible membrane. */
+        double collierMeanMembraneElectrons{0.0};
+        /** @brief True when celestial body diameter satisfies the verbatim `D >= 29.3 mi` 1 THz gravity gate. */
+        bool collierGravityGateActive{true};
+
         std::string solverSummary;
     };
 

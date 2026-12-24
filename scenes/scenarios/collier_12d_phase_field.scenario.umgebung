@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "scope": "Scenario",
+  "domain": "FieldGrid2D",
+  "scenario_id": "collier_12d_phase_field",
+  "name": "Alex Collier 12th-Density Aquamarine Black-Hole Phase Field (2D GPU)",
+  "description": "Verbatim Defending Sacred Ground (1996) 2D GPU spatial consciousness & density lattice surrounding a central 12th-density black-hole portal (March 23, 1994 single-polarity aquamarine color-sound emanation). Fear-bound outer pockets resist the frequency rise and 'gain weight', while Love/Intent regions diffuse telepathically (4th-density Law of Consistency), condense electrons autocatalytically across the invisible membrane, and cross the 10% collective threshold to trigger a global resonant phase-locking cascade (10x evolution rate) and 3D temporal stream rotation.",
+  "physics_profile": {
+    "type": "Custom",
+    "default_model": "Thinker::Collier",
+    "recommended_compare_model": "Thinker::Essonne",
+    "integrator": "VelocityVerlet",
+    "unit_system": "Normalized",
+    "timestep": 0.05,
+    "default_steps": 200,
+    "mainstream_gravity": {
+      "gravitational_constant": 1.0,
+      "softening_length": 0.05
+    },
+    "field_grid_2d": {
+      "grid_width": 128,
+      "grid_height": 128,
+      "domain_half_extent": 2.0,
+      "wave_speed": 1.0,
+      "source_frequency": 1.0,
+      "damping_coeff": 0.002,
+      "field_quantity_label": "Collier 12D Aquamarine Density Field rho(x,y)"
+    },
+    "unified_field": {
+      "reference_light_speed": 3.0e8,
+      "base_vibrational_density": 3.0,
+      "non_linear_time_enabled": true,
+      "collier": {
+        "observer_density": 3.0,
+        "temporal_axis": [1.0, 0.0, 0.0],
+        "space_time_mixing_angle": 0.15,
+        "black_hole_emanation_strength": 0.55,
+        "collective_intent_threshold": 0.10,
+        "c_scaling_alpha": 0.15,
+        "intent_coherence_threshold": 0.75,
+        "intent_cohesion_coupling": 0.15,
+        "phase_lock_angular_rate": 0.45,
+        "coherence_growth_rate": 0.40,
+        "higher_dim_seed_scale": 0.25,
+        "field_mode": "BlackHole12DPhaseGrid",
+        "hollow_outer_radius_miles": 3959.0,
+        "hollow_shell_null_depth_miles": 715.0,
+        "body_diameter_miles": 7918.0,
+        "fear_weight_coupling": 0.50,
+        "membrane_intent_barrier": 0.35,
+        "membrane_autocatalytic_feedback": 0.30
+      }
+    }
+  },
+  "bodies": [
+    {
+      "id": "portal_black_hole_12d",
+      "name": "12th-Density Aquamarine Black-Hole Portal (March 23, 1994)",
+      "category": "BlackHole",
+      "scale_tier": "Galaxy",
+      "parent_id": "",
+      "mass": 1.0,
+      "radius": 0.28,
+      "position": [0.0, 0.0, 0.0],
+      "velocity": [0.0, 0.0, 0.0],
+      "unified_properties": {
+        "vibrational_density": 12.0,
+        "consciousness_coherence": 1.0,
+        "phryll_charge": 12.0
+      }
+    },
+    {
+      "id": "fear_pocket_ne",
+      "name": "Fear Resistance Pocket (NE 'Gaining Weight')",
+      "category": "ResistancePocket",
+      "scale_tier": "EntityOrDevice",
+      "parent_id": "portal_black_hole_12d",
+      "mass": 0.0,
+      "radius": 0.35,
+      "position": [1.1, 0.9, 0.0],
+      "velocity": [0.0, 0.0, 0.0],
+      "unified_properties": {
+        "vibrational_density": 2.6,
+        "consciousness_coherence": 0.12,
+        "phryll_charge": 0.0
+      }
+    },
+    {
+      "id": "fear_pocket_sw",
+      "name": "Fear Resistance Pocket (SW 'Gaining Weight')",
+      "category": "ResistancePocket",
+      "scale_tier": "EntityOrDevice",
+      "parent_id": "portal_black_hole_12d",
+      "mass": 0.0,
+      "radius": 0.35,
+      "position": [-1.1, -0.9, 0.0],
+      "velocity": [0.0, 0.0, 0.0],
+      "unified_properties": {
+        "vibrational_density": 2.6,
+        "consciousness_coherence": 0.12,
+        "phryll_charge": 0.0
+      }
+    }
+  ]
+}

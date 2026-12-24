@@ -59,6 +59,12 @@ namespace {
         original.physicsProfile.unifiedField.titorC204.injectedChargeCoulombs = 201600.0;
         original.physicsProfile.unifiedField.titorC204.targetDisplacementYears = -61.0;
         original.physicsProfile.unifiedField.titorC204.payloadMassKg = 1920.0;
+        original.physicsProfile.unifiedField.collier.observerDensity = 5.0;
+        original.physicsProfile.unifiedField.collier.temporalAxis = {0.6, 0.8, 0.0};
+        original.physicsProfile.unifiedField.collier.spaceTimeMixingAngle = 0.25;
+        original.physicsProfile.unifiedField.collier.blackHoleEmanationStrength = 0.42;
+        original.physicsProfile.unifiedField.collier.collectiveIntentThreshold = 0.12;
+        original.physicsProfile.unifiedField.collier.cScalingAlpha = 0.22;
         original.physicsProfile.unifiedField.nonLinearTimeEnabled = true;
 
         BodyEntity b1{};
@@ -89,6 +95,13 @@ namespace {
         ExpectTrue(std::abs(restored.physicsProfile.unifiedField.titorC204.powerLevelPercent - 75.0) < 1e-12, "TitorC204 powerLevelPercent preserved", testName);
         ExpectTrue(std::abs(restored.physicsProfile.unifiedField.titorC204.injectedChargeCoulombs - 201600.0) < 1e-9, "TitorC204 charge preserved", testName);
         ExpectTrue(std::abs(restored.physicsProfile.unifiedField.titorC204.payloadMassKg - 1920.0) < 1e-12, "TitorC204 payloadMassKg preserved", testName);
+        ExpectTrue(std::abs(restored.physicsProfile.unifiedField.collier.observerDensity - 5.0) < 1e-12, "Collier observerDensity preserved", testName);
+        ExpectTrue(std::abs(restored.physicsProfile.unifiedField.collier.temporalAxis[0] - 0.6) < 1e-12 &&
+                   std::abs(restored.physicsProfile.unifiedField.collier.temporalAxis[1] - 0.8) < 1e-12, "Collier temporalAxis preserved", testName);
+        ExpectTrue(std::abs(restored.physicsProfile.unifiedField.collier.spaceTimeMixingAngle - 0.25) < 1e-12, "Collier spaceTimeMixingAngle preserved", testName);
+        ExpectTrue(std::abs(restored.physicsProfile.unifiedField.collier.blackHoleEmanationStrength - 0.42) < 1e-12, "Collier blackHoleEmanationStrength preserved", testName);
+        ExpectTrue(std::abs(restored.physicsProfile.unifiedField.collier.collectiveIntentThreshold - 0.12) < 1e-12, "Collier collectiveIntentThreshold preserved", testName);
+        ExpectTrue(std::abs(restored.physicsProfile.unifiedField.collier.cScalingAlpha - 0.22) < 1e-12, "Collier cScalingAlpha preserved", testName);
         ExpectTrue(restored.bodies.size() == 1U && restored.bodies[0].scaleTier == ScaleTier::EntityOrDevice, "ScaleTier preserved", testName);
     }
 
@@ -129,10 +142,11 @@ namespace {
         // 1. Standalone Scenarios across all 3 SimulationDomains
         Multiverse scenarios;
         const std::size_t scenCount = scenarios.LoadDirectory(scenesDir / "scenarios");
-        ExpectTrue(scenCount == 9U, "9 bundled standalone scenarios loaded", testName);
+        ExpectTrue(scenCount == 13U, "13 bundled standalone scenarios loaded", testName);
 
         bool foundGalaxy = false, foundPais = false, foundVogel = false, foundHaramein = false, foundEssonne = false;
-        bool foundC204Unit = false, foundC204Profile = false;
+        bool foundC204Unit = false, foundC204Profile = false, foundCollier = false;
+        bool foundCollierField = false, foundCollierHollow = false, foundCollierSpectrum = false;
         for (const auto& sc : scenarios.GetUniverses()) {
             ExpectTrue(sc.scope == SimulationScope::Scenario, "scenario has SimulationScope::Scenario", testName);
             if (sc.universeId == "galaxy_periphery") {
@@ -163,6 +177,22 @@ namespace {
                 foundC204Profile = true;
                 ExpectTrue(sc.domain == SimulationDomain::RadialAndScaleProfile, "titor_c204_metric_profile is RadialAndScaleProfile", testName);
             }
+            if (sc.universeId == "collier_6s3t_density_shift") {
+                foundCollier = true;
+                ExpectTrue(sc.domain == SimulationDomain::NBodyDynamics, "collier_6s3t_density_shift is NBodyDynamics", testName);
+            }
+            if (sc.universeId == "collier_12d_phase_field") {
+                foundCollierField = true;
+                ExpectTrue(sc.domain == SimulationDomain::FieldGrid2D, "collier_12d_phase_field is FieldGrid2D", testName);
+            }
+            if (sc.universeId == "collier_hollow_gravity_profile") {
+                foundCollierHollow = true;
+                ExpectTrue(sc.domain == SimulationDomain::RadialAndScaleProfile, "collier_hollow_gravity_profile is RadialAndScaleProfile", testName);
+            }
+            if (sc.universeId == "collier_density_spectrum") {
+                foundCollierSpectrum = true;
+                ExpectTrue(sc.domain == SimulationDomain::RadialAndScaleProfile, "collier_density_spectrum is RadialAndScaleProfile", testName);
+            }
         }
         ExpectTrue(foundGalaxy, "found galaxy_periphery.scenario.umgebung", testName);
         ExpectTrue(foundPais, "found pais_heemfg_cavity.scenario.umgebung (FieldGrid2D)", testName);
@@ -171,6 +201,10 @@ namespace {
         ExpectTrue(foundEssonne, "found essonne_vacuum_horizon.scenario.umgebung", testName);
         ExpectTrue(foundC204Unit, "found titor_c204_unit.scenario.umgebung (FieldGrid2D)", testName);
         ExpectTrue(foundC204Profile, "found titor_c204_metric_profile.scenario.umgebung (RadialAndScaleProfile)", testName);
+        ExpectTrue(foundCollier, "found collier_6s3t_density_shift.umgebung (NBodyDynamics)", testName);
+        ExpectTrue(foundCollierField, "found collier_12d_phase_field.scenario.umgebung (FieldGrid2D)", testName);
+        ExpectTrue(foundCollierHollow, "found collier_hollow_gravity_profile.scenario.umgebung (RadialAndScaleProfile)", testName);
+        ExpectTrue(foundCollierSpectrum, "found collier_density_spectrum.scenario.umgebung (RadialAndScaleProfile)", testName);
 
         // 2. Multi-scale Bubble Universes with domain-appropriate sub_simulations
         Multiverse universes;

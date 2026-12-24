@@ -24,12 +24,15 @@
  *       - `ModelId::ThinkerPais`             (`"Thinker::Pais"`)
  *       - `ModelId::ThinkerDanaan`           (`"Thinker::Danaan"`)
  *       - `ModelId::ThinkerVogelWillis`      (`"Thinker::VogelWillis"`)
+ *       - `ModelId::ThinkerTitorC204`        (`"Thinker::TitorC204"`)
+ *       - `ModelId::ThinkerCollier`          (`"Thinker::Collier"`)
  *   - **Tier 3 — Combined Unified Synthesis (`models/unified/`):**
  *       - `ModelId::UnifiedSynthesis`        (`"Unified::Synthesis"`)
  */
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -138,6 +141,7 @@ namespace umgebung::scene {
         ThinkerDanaan = 5,
         ThinkerVogelWillis = 6,
         ThinkerTitorC204 = 10,
+        ThinkerCollier = 12,
 
         // Tier 3: Combined Unified Synthesis
         UnifiedSynthesis = 7
@@ -386,9 +390,76 @@ namespace umgebung::scene {
     };
 
     /**
+     * @struct CollierParams
+     * @brief Configuration parameters for `Thinker::Collier` (**Alex Collier**'s
+     *        Andromedan 6S+3T cosmology, 11+1 creational densities, color-sound
+     *        spectrum, 12th-density black-hole emanation, and 10% collective
+     *        coherence shift threshold).
+     */
+    struct CollierParams {
+        /** @brief Observer vibrational density $\rho_{\text{obs}} \in [1, 12]$ parameterizing 9D $\to$ 3D projection. */
+        double observerDensity{3.0};
+
+        /** @brief Observer 3D temporal axis $\mathbf{n}_t = (n_{t1}, n_{t2}, n_{t3})$ (normalized internally). */
+        std::array<double, 3> temporalAxis{1.0, 0.0, 0.0};
+
+        /** @brief Space-time mixing angle $\theta_{\text{ST}}$ (radians) coupling higher space $(x_4..x_6)$ and time $(t_1..t_3)$. */
+        double spaceTimeMixingAngle{0.0};
+
+        /** @brief 12th-density black-hole emanation forcing strength $S_{12} \ge 0$ driving upward density drift. */
+        double blackHoleEmanationStrength{0.25};
+
+        /** @brief Collective coherent-population threshold $\eta_{\text{crit}} \in [0, 1]$ (default `0.10`, i.e. 10%). */
+        double collectiveIntentThreshold{0.10};
+
+        /** @brief Exponential coupling $\alpha_c$ in $c_{\text{eff}}(\rho, \kappa) = c_0 \exp(\alpha_c \kappa (\rho - 3))$. */
+        double cScalingAlpha{0.15};
+
+        /** @brief Per-entity consciousness coherence threshold $\kappa_{\text{intent}} \in [0, 1]$ for counting toward $f_{\text{coh}}$. */
+        double intentCoherenceThreshold{0.75};
+
+        /** @brief Intent-driven modulation strength $\beta_{\text{intent}} \ge 0$ for $\mathbb{R}^6$ gravitational/cohesive acceleration. */
+        double intentCohesionCoupling{0.15};
+
+        /** @brief Angular rotation rate (rad / affine unit) steering $\mathbf{u}_t$ toward the new probable reality stream once $f_{\text{coh}} \ge \eta_{\text{crit}}$. */
+        double phaseLockAngularRate{0.35};
+
+        /** @brief Rate at which 12th-density emanation entrains entity consciousness coherence $\kappa_i \to 1$. */
+        double coherenceGrowthRate{0.12};
+
+        /** @brief Amplitude scale used to deterministically seed higher spatial dimensions $(x_4, x_5, x_6)$ at `Initialize()`. */
+        double higherDimSeedScale{0.25};
+
+        /**
+         * @brief 2D GPU simulation mode selector for `SimulationDomain::FieldGrid2D`:
+         *        `"BlackHole12DPhaseGrid"` (12D aquamarine emanation + fear sacks + 10% phase cascade)
+         *        or `"HollowPlanetGravitySlice"` (1 THz solar radiation hollow-planet cross-section).
+         */
+        std::string fieldMode{"BlackHole12DPhaseGrid"};
+
+        /** @brief Hollow-planet outer radius $R_{\text{outer}}$ in miles (verbatim Earth default `3959.0 mi`). */
+        double hollowOuterRadiusMiles{3959.0};
+
+        /** @brief Verbatim zero-gravity shell null depth $d_{\text{null}} \in [700, 729]\,\text{mi}$ (default `715.0 mi`). */
+        double hollowShellNullDepthMiles{715.0};
+
+        /** @brief Celestial body diameter in miles for the verbatim `29.3 mi` 1 THz gravity gate (`<= 0` auto-uses `2 * hollowOuterRadiusMiles`). */
+        double bodyDiameterMiles{0.0};
+
+        /** @brief Coupling rate at which fear-bound pockets ($\kappa < 0.5$) resist 12D emanation and "gain weight". */
+        double fearWeightCoupling{0.45};
+
+        /** @brief Invisible membrane intent threshold $I_{\text{crit}}$ required to condense electrons into physicality. */
+        double membraneIntentBarrier{0.35};
+
+        /** @brief Autocatalytic feedback coupling $\gamma_{\text{fb}}$ ("joyful song" tug-of-war pulling denser matter across the membrane). */
+        double membraneAutocatalyticFeedback{0.25};
+    };
+
+    /**
      * @struct UnifiedFieldParams
      * @brief Composable parameter bag carrying Essonne, Haramein, Pais, Danaan,
-     *        Vogel/Willis, and John Titor C204 parameters cleanly within `.umgebung` files.
+     *        Vogel/Willis, John Titor C204, and Alex Collier parameters cleanly within `.umgebung` files.
      */
     struct UnifiedFieldParams {
         double harmonicVacuumDensity{5.155e96};
@@ -409,6 +480,7 @@ namespace umgebung::scene {
 
         VogelWillisCrystalParams vogelWillis{};
         TitorC204Params titorC204{};
+        CollierParams collier{};
     };
 
     /**
@@ -517,6 +589,7 @@ namespace umgebung::scene {
             case ModelId::ThinkerDanaan:             return "Thinker::Danaan";
             case ModelId::ThinkerVogelWillis:        return "Thinker::VogelWillis";
             case ModelId::ThinkerTitorC204:          return "Thinker::TitorC204";
+            case ModelId::ThinkerCollier:            return "Thinker::Collier";
             case ModelId::UnifiedSynthesis:          return "Unified::Synthesis";
         }
         return "Mainstream::Newtonian";
@@ -557,6 +630,10 @@ namespace umgebung::scene {
         if (text == "Thinker::TitorC204" || text == "TitorC204" || text == "Titor" ||
             text == "titor" || text == "C204" || text == "c204" || text == "titor_c204") {
             outVal = ModelId::ThinkerTitorC204; return true;
+        }
+        if (text == "Thinker::Collier" || text == "Collier" || text == "collier" ||
+            text == "AlexCollier" || text == "Andromedan") {
+            outVal = ModelId::ThinkerCollier; return true;
         }
         if (text == "Unified::Synthesis" || text == "Unified" || text == "unified") {
             outVal = ModelId::UnifiedSynthesis; return true;

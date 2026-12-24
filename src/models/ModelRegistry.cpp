@@ -9,6 +9,8 @@
 #include "umgebung/models/mainstream/AlcubierreGRSolver.hpp"
 #include "umgebung/models/mainstream/DarkMatterNFWSolver.hpp"
 #include "umgebung/models/mainstream/NewtonianNBodySolver.hpp"
+#include "umgebung/models/thinkers/CollierField2DSolver.hpp"
+#include "umgebung/models/thinkers/CollierSolver.hpp"
 #include "umgebung/models/thinkers/DanaanSolver.hpp"
 #include "umgebung/models/thinkers/EssonneSolver.hpp"
 #include "umgebung/models/thinkers/HarameinSolver.hpp"
@@ -135,6 +137,16 @@ namespace umgebung::models {
                 ModelProvenance::HybridVerbatimAndAnsatz,
                 "Verbatim: C204 Manual (22x6x6m, 5m offset, 50/75/100% power, 126k/201.6k/288k C, 3.4/6.2/10 yrs/hr, 240s VGL, 170-deg X-ray cone) & Tipler/Kerr-Newman metrics | Ansatz: Calibrated 3+1 ADM Van Den Broeck phenomenological metric g_00^eff."
             },
+            {
+                ModelId::ThinkerCollier,
+                "Thinker::Collier",
+                "Thinker: Alex Collier (Andromedan 11+1 Densities, 1 THz Hollow Gravity & 6S+3T)",
+                "Tier 2: Thinker",
+                "Alex Collier (Defending Sacred Ground 1996 — 11+1 Densities, 73/214 Color Bands, 1 THz / 29.3 mi Hollow Gravity, 6S+3T, 10% Shift)",
+                kDomainNBodyDynamics | kDomainFieldGrid2D | kDomainRadialAndScaleProfile,
+                ModelProvenance::HybridVerbatimAndAnsatz,
+                "Verbatim: 11+1 densities, 73 (3D) & 214 (5D) color-sound bands, March 23 1994 aquamarine 12D black-hole emanation (10x evolution), 1 THz solar gravity (D>=29.3 mi), hollow shell zero-G null at 700-729 mi, 10^9 ly/s thought speed, 10% collective shift | Ansatz: R^{6,3} metric, 2D phase-transition diffusion, membrane condensation & 9D->3D projection."
+            },
 
             // Tier 3: Combined Unified Synthesis
             {
@@ -208,6 +220,8 @@ namespace umgebung::models {
         if (domain == scene::SimulationDomain::FieldGrid2D) {
             if (id == scene::ModelId::ThinkerTitorC204) {
                 solver = std::make_unique<thinkers::TitorC204Solver>();
+            } else if (id == scene::ModelId::ThinkerCollier) {
+                solver = std::make_unique<thinkers::CollierField2DSolver>();
             } else if (id == scene::ModelId::MainstreamAlcubierreGR) {
                 solver = std::make_unique<mainstream::AlcubierreGRSolver>();
             } else {
@@ -232,6 +246,9 @@ namespace umgebung::models {
                     break;
                 case scene::ModelId::ThinkerDanaan:
                     solver = std::make_unique<thinkers::DanaanSolver>();
+                    break;
+                case scene::ModelId::ThinkerCollier:
+                    solver = std::make_unique<thinkers::CollierSolver>();
                     break;
                 case scene::ModelId::UnifiedSynthesis:
                     solver = std::make_unique<unified::UnifiedSynthesisSolver>();
