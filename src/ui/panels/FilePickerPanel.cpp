@@ -119,7 +119,7 @@ namespace umgebung::ui {
             if (ImGui::BeginChild("FileListRegion", ImVec2(0.0f, -footerReserve), true)) {
                 for (const auto& dir : directories) {
                     const std::string dirLabel = "[DIR] " + dir.filename().string();
-                    if (ImGui::Selectable(dirLabel.c_str(), false, ImGuiSelectableFlags_DontClosePopups)) {
+                    if (ImGui::Selectable(dirLabel.c_str(), false, ImGuiSelectableFlags_NoAutoClosePopups)) {
                         m_currentPath = dir;
                     }
                 }
@@ -130,7 +130,7 @@ namespace umgebung::ui {
                     if (ImGui::Selectable(
                             fn.c_str(),
                             isSelected,
-                            ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_DontClosePopups
+                            ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_NoAutoClosePopups
                         )) {
                         std::snprintf(m_inputBuffer.data(), m_inputBuffer.size(), "%s", fn.c_str());
                         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && m_callback) {

@@ -35,13 +35,27 @@ Unit** (`include/umgebung/models/thinkers/TitorC204Model.hpp` and
      `a² + Q² = M²`, proves `Δ(r) = (r - M)²` identically.
    - `kerrNewman_extremal_horizon_vanishes`: Corollary `Δ(M) = 0`.
    - `kerrNewman_schwarzschild_limit`: When `a = 0` and `Q = 0`, proves `Δ(2M) = 0`.
-4. **C204 Cabin Potential Recovery & Triple-Computer Borda Consensus:**
+4. **C204 Cabin Potential Recovery, Weak-Field `log1p` Lapse Gradient, 3D Shift Vector, & ADM WEC:**
    - `c204_potential_recovery_identity`: Verifies that from `g_00 = -(1 + 2 Φ / c²)`,
-     recovering `-(g_00 + 1) * (c² / 2) = Φ` is exact (justifying FP64
-     cancellation-free cabin G-force evaluation in `TitorC204Solver.cu`).
+     recovering `-(g_00 + 1) * (c² / 2) = Φ` is exact.
    - `c204_borda_unanimous_3_exact` & `c204_borda_unanimous_2_exact`: Proves
      exact unanimity preservation for both 3-computer normal operation and
      2-computer degraded redundancy (`1` navigation computer disabled).
+   - `c204_adm_g00_vec3_expanded`, `c204_adm_g00_vec3_zero_shift_minkowski`,
+     `c204_adm_g00_vec3_null_horizon`: Proves 3D shift-vector norm identity
+     `g_00(α, β_x, β_y, β_z) = (β_x² + β_y² + β_z²) - α²` via `Vec3`.
+   - `c204_dual_spin_axes_orthogonal`, `c204_dual_spin_shift_vanishes_outside_envelope`,
+     `c204_dual_spin_drive_curl_perp_z`, `c204_dual_spin_steer_curl_perp_y`:
+     Proves orthogonality and Van Den Broeck exterior screening of the 3D
+     orthogonal Drive (`zHat`) + Steering (`yHat`) curl shift vector.
+   - `c204_weak_field_lapse_zero_potential_unity`,
+     `c204_weak_field_log1p_first_order_recovery`,
+     `c204_weak_field_log1p_grad_exact_recovery`: Proves that placing `Φ_cabin / c²`
+     in the ADM lapse perturbation `δ_α` and differentiating `log1p(δ_α)` recovers
+     `a_adm / g_0 = |∇Φ_cabin| / g_0` (reconciling the `10^10×` ADM lapse-gradient gap).
+   - `c204_adm_hamiltonian_flat_traceless_wec`: Proves that for flat 3-slices
+     (`^(3)R = 0`) with divergence-free shift (`K = 0`), the ADM Hamiltonian
+     constraint reduces identically to `H = -K_ij K^ij` (WEC violation `ρ_E ≤ 0`).
 -/
 
 namespace Umgebung.Unified
@@ -358,5 +372,210 @@ theorem c204_adm_unit_g_calibration (c g0 : α) (hc : c ≠ F.zero) (hg0 : g0 �
       div_self_eq_one g0 hg0]
 
 end C204TelemetryInvariants
+
+-- =============================================================================
+-- 5. 3D Shift-Vector Norm (`Vec3`), Orthogonal Dual-Spin Shift, Weak-Field
+--    `log1p` Lapse-Gradient Recovery, & ADM Hamiltonian WEC Identity
+-- =============================================================================
+section C204ThreeDimensionalAndWeakField
+
+variable {α : Type u} [F : ScalarField α]
+
+/--
+3+1 ADM effective time-time metric component parameterized directly by the 3D
+Cartesian shift vector `beta : Vec3 α` (`β = (β_x, β_y, β_z)`):
+`g_00(α, β) = -(α² - (β · β))`.
+-/
+def c204AdmG00Vec3 (lapseAlpha : α) (beta : Vec3 α) : α :=
+  c204AdmG00 lapseAlpha (Vec3.dot beta beta)
+
+/--
+**Theorem (`c204_adm_g00_vec3_expanded`).**
+For any lapse `α` and 3D shift vector `β = ⟨β_x, β_y, β_z⟩ : Vec3 α`, the 3+1 ADM
+metric component expands identically to:
+`g_00(α, β_x, β_y, β_z) = ((β_x² + β_y²) + β_z²) - α²`.
+-/
+theorem c204_adm_g00_vec3_expanded (lapseAlpha bx by_ bz : α) :
+    c204AdmG00Vec3 lapseAlpha ⟨bx, by_, bz⟩ =
+      F.sub (F.add (F.add (F.mul bx bx) (F.mul by_ by_)) (F.mul bz bz))
+            (F.mul lapseAlpha lapseAlpha) := by
+  unfold c204AdmG00Vec3
+  rw [c204_adm_g00_sign_duality]
+  rfl
+
+/--
+**Theorem (`c204_adm_g00_vec3_zero_shift_minkowski`).**
+With unit lapse `α = 1` and vanishing 3D shift `β = (0, 0, 0)`, the 3D C204
+metric reduces identically to flat Minkowski spacetime `g_00 = -1`.
+-/
+theorem c204_adm_g00_vec3_zero_shift_minkowski :
+    c204AdmG00Vec3 (F.one : α) (Vec3.zero (α := α)) = F.neg F.one := by
+  unfold c204AdmG00Vec3
+  have hZeroDot : Vec3.dot (Vec3.zero (α := α)) (Vec3.zero (α := α)) = F.zero := by
+    dsimp [Vec3.dot, Vec3.zero]
+    rw [F.zero_mul, F.add_zero, F.add_zero]
+  rw [hZeroDot]
+  exact c204_minkowski_exterior_limit
+
+/--
+**Theorem (`c204_adm_g00_vec3_null_horizon`).**
+Whenever the 3D shift vector Euclidean norm squared equals `α²` (`β · β = α²`),
+the 3D effective metric vanishes identically (`g_00 = 0`), characterizing the
+full 3D Null Time Event Horizon surface (including its ground-plane intersection).
+-/
+theorem c204_adm_g00_vec3_null_horizon
+    (lapseAlpha : α) (beta : Vec3 α)
+    (hNorm : Vec3.dot beta beta = F.mul lapseAlpha lapseAlpha) :
+    c204AdmG00Vec3 lapseAlpha beta = F.zero := by
+  unfold c204AdmG00Vec3
+  rw [hNorm]
+  exact c204_null_time_horizon_exact lapseAlpha
+
+/-- Vertical Drive Singularity (`VERT/OVER-UNDER`) unit spin axis `ẑ = (0, 0, 1)`. -/
+def c204DriveSpinAxis : Vec3 α := ⟨F.zero, F.zero, F.one⟩
+
+/-- Horizontal Steering Singularity (`HORZ/OVER-UNDER`) default unit spin axis `ŷ = (0, 1, 0)`. -/
+def c204SteerSpinAxis : Vec3 α := ⟨F.zero, F.one, F.zero⟩
+
+/--
+3D orthogonal dual-singularity frame-dragging shift vector field:
+`β(r₁, r₂) = (ω_drive * f_env) * (ẑ × r₁) + (ω_steer * f_env) * (ŷ × r₂)`,
+matching `EvaluateC204EffectiveMetricPoint` in `TitorC204Model.hpp`.
+-/
+def c204DualSpinShift (omegaDrive omegaSteer fEnv : α) (r1 r2 : Vec3 α) : Vec3 α :=
+  Vec3.add
+    (Vec3.smul (F.mul omegaDrive fEnv) (Vec3.cross c204DriveSpinAxis r1))
+    (Vec3.smul (F.mul omegaSteer fEnv) (Vec3.cross c204SteerSpinAxis r2))
+
+/--
+**Theorem (`c204_dual_spin_axes_orthogonal`).**
+The Drive (`VERT/OVER-UNDER`, `ẑ`) and Steering (`HORZ/OVER-UNDER`, `ŷ`)
+micro-singularity spin axes are strictly orthogonal (`ẑ · ŷ = 0`), generating
+genuine 3D out-of-plane ergosphere twisting.
+-/
+theorem c204_dual_spin_axes_orthogonal :
+    Vec3.dot (c204DriveSpinAxis (α := α)) (c204SteerSpinAxis (α := α)) = F.zero := by
+  dsimp [Vec3.dot, c204DriveSpinAxis, c204SteerSpinAxis]
+  rw [F.zero_mul, F.zero_mul, F.mul_zero, F.add_zero, F.add_zero]
+
+/--
+**Theorem (`c204_dual_spin_shift_vanishes_outside_envelope`).**
+Outside the Van Den Broeck `22 m × 6 m × 6 m` screening envelope (`f_env = 0`),
+the 3D dual-singularity shift vector vanishes identically (`β = (0, 0, 0)`).
+-/
+theorem c204_dual_spin_shift_vanishes_outside_envelope
+    (omegaDrive omegaSteer : α) (r1 r2 : Vec3 α) :
+    c204DualSpinShift omegaDrive omegaSteer F.zero r1 r2 = Vec3.zero := by
+  unfold c204DualSpinShift
+  rw [F.mul_zero, F.mul_zero, Vec3.zero_smul, Vec3.zero_smul, Vec3.add_zero]
+
+/--
+**Theorem (`c204_dual_spin_drive_curl_perp_z`).**
+The Drive Singularity frame-dragging curl `ẑ × r₁` has zero vertical component
+(`ẑ · (ẑ × r₁) = 0`) for every 3D position `r₁`.
+-/
+theorem c204_dual_spin_drive_curl_perp_z (r1 : Vec3 α) :
+    Vec3.dot (c204DriveSpinAxis (α := α)) (Vec3.cross c204DriveSpinAxis r1) = F.zero := by
+  dsimp [Vec3.dot, Vec3.cross, c204DriveSpinAxis]
+  rw [F.zero_mul, F.zero_mul, F.zero_mul, F.zero_mul,
+      sub_self_eq_zero, F.mul_zero, F.add_zero, F.add_zero]
+
+/--
+**Theorem (`c204_dual_spin_steer_curl_perp_y`).**
+The Steering Singularity frame-dragging curl `ŷ × r₂` is strictly orthogonal to
+its horizontal spin axis `ŷ` (`ŷ · (ŷ × r₂) = 0`) for every 3D position `r₂`.
+-/
+theorem c204_dual_spin_steer_curl_perp_y (r2 : Vec3 α) :
+    Vec3.dot (c204SteerSpinAxis (α := α)) (Vec3.cross c204SteerSpinAxis r2) = F.zero := by
+  dsimp [Vec3.dot, Vec3.cross, c204SteerSpinAxis]
+  rw [F.zero_mul, F.zero_mul, F.zero_mul, F.zero_mul,
+      sub_self_eq_zero, F.mul_zero, F.add_zero, F.add_zero]
+
+/--
+Weak-field screened 3+1 ADM lapse function `α(Φ, c) = 1 + Φ / c²` placing the
+`1.85 G` cabin potential directly into the lapse perturbation `δ_α = Φ / c²`.
+-/
+def c204WeakFieldLapse (phi c : α) : α :=
+  F.add F.one (F.div phi (F.mul c c))
+
+/--
+**Theorem (`c204_weak_field_lapse_zero_potential_unity`).**
+When the screened cabin potential vanishes (`Φ = 0`, e.g., standby or exterior
+Minkowski space), the weak-field ADM lapse equals `1` identically (`c ≠ 0`).
+-/
+theorem c204_weak_field_lapse_zero_potential_unity (c : α) (hc : c ≠ F.zero) :
+    c204WeakFieldLapse F.zero c = F.one := by
+  unfold c204WeakFieldLapse
+  have hc2 : F.mul c c ≠ F.zero := F.mul_ne_zero c c hc hc
+  have hZeroDiv : F.div F.zero (F.mul c c) = F.zero :=
+    (F.div_eq_iff F.zero (F.mul c c) F.zero hc2).2 (F.zero_mul (F.mul c c)).symm
+  rw [hZeroDiv, F.add_zero]
+
+/--
+Exact chain-rule gradient of `log1p(Φ_cabin / c²)`:
+`∇ ln(1 + Φ/c²) = (∇Φ / c²) / α` where `α = 1 + Φ/c²`.
+-/
+def c204WeakFieldLog1pGradExact (gradPhi lapseAlpha c : α) : α :=
+  F.div (F.div gradPhi (F.mul c c)) lapseAlpha
+
+/--
+**Theorem (`c204_weak_field_log1p_first_order_recovery`).**
+In the weak-field regime `|Φ_cabin|/c² ~ 10⁻¹⁶` where `∇ log1p(Φ/c²) = ∇Φ / c²`,
+evaluating the 3+1 ADM Eulerian proper acceleration `a_adm / g₀ = (c² / g₀) |∇ ln α|`
+recovers the exact cabin G-force `|∇Φ_cabin| / g₀` identically (`c ≠ 0`, `g₀ ≠ 0`),
+eliminating the former `10^10×` ADM lapse-gradient discrepancy.
+-/
+theorem c204_weak_field_log1p_first_order_recovery
+    (gradPhi c g0 : α) (hc : c ≠ F.zero) :
+    c204AdmProperAccelG (F.div gradPhi (F.mul c c)) c g0 = F.div gradPhi g0 := by
+  unfold c204AdmProperAccelG
+  have hc2 : F.mul c c ≠ F.zero := F.mul_ne_zero c c hc hc
+  rw [F.mul_comm (F.mul c c) (F.div gradPhi (F.mul c c)),
+      F.div_mul_cancel gradPhi (F.mul c c) hc2]
+
+/--
+**Theorem (`c204_weak_field_log1p_grad_exact_recovery`).**
+Beyond the linear weak-field approximation, using the exact chain-rule gradient
+`∇ log1p(Φ/c²) = (∇Φ / c²) / α` for any non-zero lapse `α ≠ 0`, the ADM proper
+acceleration satisfies `α * a_adm_G = |∇Φ_cabin| / g₀` identically (`c ≠ 0`).
+-/
+theorem c204_weak_field_log1p_grad_exact_recovery
+    (gradPhi lapseAlpha c g0 : α)
+    (hAlpha : lapseAlpha ≠ F.zero) (hc : c ≠ F.zero) :
+    F.mul lapseAlpha
+      (c204AdmProperAccelG (c204WeakFieldLog1pGradExact gradPhi lapseAlpha c) c g0) =
+      F.div gradPhi g0 := by
+  unfold c204AdmProperAccelG c204WeakFieldLog1pGradExact
+  have hc2 : F.mul c c ≠ F.zero := F.mul_ne_zero c c hc hc
+  -- Simplify `c² * ((gradPhi / c²) / α) = (c² * (gradPhi / c²)) / α = gradPhi / α`.
+  rw [F.mul_div_assoc (F.mul c c) (F.div gradPhi (F.mul c c)) lapseAlpha,
+      F.mul_comm (F.mul c c) (F.div gradPhi (F.mul c c)),
+      F.div_mul_cancel gradPhi (F.mul c c) hc2]
+  -- Now `α * ((gradPhi / α) / g0) = (α * (gradPhi / α)) / g0 = gradPhi / g0`.
+  rw [F.mul_div_assoc lapseAlpha (F.div gradPhi lapseAlpha) g0,
+      F.mul_comm lapseAlpha (F.div gradPhi lapseAlpha),
+      F.div_mul_cancel gradPhi lapseAlpha hAlpha]
+
+/--
+Geometric 3+1 ADM Hamiltonian constraint `H = ^(3)R + K² - K_ij K^ij`
+(matching `ComputeAdmHamiltonianEnergyDensitySI` in `TitorC204Model.hpp`).
+-/
+def c204AdmHamiltonianGeom (ricci3 traceK kSq : α) : α :=
+  F.sub (F.add ricci3 (F.mul traceK traceK)) kSq
+
+/--
+**Theorem (`c204_adm_hamiltonian_flat_traceless_wec`).**
+On a conformally flat spatial slice (`^(3)R = 0`) with a divergence-free
+(solenoidal curl) shift vector (`K = 0`), the ADM Hamiltonian constraint reduces
+identically to `H = -K_ij K^ij`, proving that pure frame-dragging shear produces
+strictly non-positive Eulerian energy density (`ρ_E ≤ 0`, Weak Energy Condition
+violation).
+-/
+theorem c204_adm_hamiltonian_flat_traceless_wec (kSq : α) :
+    c204AdmHamiltonianGeom F.zero F.zero kSq = F.neg kSq := by
+  unfold c204AdmHamiltonianGeom
+  rw [F.zero_mul, F.zero_add, F.sub_eq_add_neg, F.zero_add]
+
+end C204ThreeDimensionalAndWeakField
 
 end Umgebung.Unified

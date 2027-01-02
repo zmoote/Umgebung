@@ -390,6 +390,20 @@ namespace umgebung::ui {
                     tc.simulatedVglAnomaly = static_cast<double>(vglFault);
                     c204Changed = true;
                 }
+                float sliceZ = static_cast<float>(tc.sliceZM);
+                if (ImGui::SliderFloat("Slice Z (m)", &sliceZ, -3.5f, 3.5f, "%+.2f m")) {
+                    tc.sliceZM = static_cast<double>(sliceZ);
+                    c204Changed = true;
+                }
+                if (ImGui::SmallButton("Equatorial (z=0)")) { tc.sliceZM = 0.0; c204Changed = true; }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Ground (z=-0.85m)")) { tc.sliceZM = tc.groundPlaneZM; c204Changed = true; }
+                if (ImGui::Checkbox("3D Geodesic Ray-Tracing", &tc.enableGeodesicRayTracing)) {
+                    c204Changed = true;
+                }
+                if (ImGui::Checkbox("Enforce 54kC VGL Abort", &tc.enforceVglBudgetAbort)) {
+                    c204Changed = true;
+                }
                 if (c204Changed && ctx.onSceneParametersChanged) {
                     ctx.onSceneParametersChanged();
                 }
@@ -587,28 +601,64 @@ namespace umgebung::ui {
                         diag.c204PowerLevelPercent, diag.c204InjectedChargeCoulombs, diag.c204PenetrationRateYrsPerHr
                     );
                     ImGui::Text(
-                        "Cabin      : g00=%.4f | %.2f G (Lore) | %.1f F",
+                        "Cabin      : g00=%.4f | %.3f G | %.1f F",
                         diag.c204MetricG00AtCabin, diag.c204CabinGForce, diag.c204ExteriorTempF
                     );
                     ImGui::TextColored(
-                        ImVec4(1.0f, 0.80f, 0.40f, 1.0f),
-                        "ADM Gap    : a_adm=%.3e G | |dA|=%.3e G (%.2e x)",
+                        (diag.c204AdmCabinAccelResidualG < 0.05)
+                            ? ImVec4(0.45f, 0.95f, 0.65f, 1.0f)
+                            : ImVec4(1.0f, 0.80f, 0.40f, 1.0f),
+                        "ADM Accel  : a_adm=%.4f G | |dA|=%.2e G (%.4fx)",
                         diag.c204AdmProperAccelG, diag.c204AdmCabinAccelResidualG, diag.c204AdmCabinAccelRatio
                     );
                     ImGui::TextDisabled(
-                        "ADM Lapse  : alpha=%.4f | |grad ln a|=%.4e m^-1",
-                        diag.c204AdmLapseAtCabin, diag.c204AdmGradLnAlphaAtCabin
+                        "3D Shift   : beta=(%+.2f,%+.2f,%+.2f) | d_a=%.2e",
+                        diag.c204ShiftBetaAtCabin.x, diag.c204ShiftBetaAtCabin.y, diag.c204ShiftBetaAtCabin.z,
+                        diag.c204AdmLapsePerturbationAtCabin
                     );
+                    ImGui::Text(
+                        "ADM WEC    : min rho=%.2e J/m^3 | E_ex=%.2e J",
+                        diag.c204AdmMinEnergyDensitySI, diag.c204AdmExoticEnergyTotalJ
+                    );
+                    ImGui::TextDisabled(
+                        "ADM Constr : |theta|=%.2e | |M|_max=%.2e m^-2",
+                        diag.c204AdmMaxYorkExpansion, diag.c204AdmMaxMomentumConstraintInvM2
+                    );
+                    ImGui::Text(
+                        "Slice/Gnd  : z=%+.2fm (Nz=%u) | Gnd -F:%llu -R:%llu +C:%llu",
+                        diag.c204SliceZM,
+                        diag.c204GridDepthZ,
+                        static_cast<unsigned long long>(diag.c204GroundFrontNegativeLobeCells),
+                        static_cast<unsigned long long>(diag.c204GroundRearNegativeLobeCells),
+                        static_cast<unsigned long long>(diag.c204GroundCenterPositiveLobeCells)
+                    );
+                    if (diag.c204RayTracingActive) {
+                        ImGui::Text(
+                            "Geodesics  : %u/%u esc (%.0f%%) | Blue %.2fx | Defl %.2f rad",
+                            diag.c204RayEscapedCount,
+                            diag.c204RayTotalCount,
+                            diag.c204RayEscapeFraction * 100.0,
+                            diag.c204RayMaxBlueshiftFactor,
+                            diag.c204RayMeanDeflectionRad
+                        );
+                    }
                     ImGui::Text(
                         "O2 / Optics: %.1f%% | %s",
                         diag.c204CabinOxygenPct, diag.c204OpticalPhase.c_str()
                     );
                     ImGui::Text(
-                        "VGL / Borda: #%llu | Next=%.0fs | Spr=%.1e",
+                        "VGL / Borda: #%llu | Rem=%.0f C | Next=%.0fs | Spr=%.1e",
                         static_cast<unsigned long long>(diag.c204VglCheckCount),
+                        diag.c204VglRemainingChargeCoulombs,
                         diag.c204VglNextCheckCountdownSec,
                         diag.c204BordaConsensusSpread
                     );
+                    if (diag.c204VglBudgetWarning && !diag.c204VglBudgetExhausted) {
+                        ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.25f, 1.0f), "CAUTION: VGL CHARGE BUDGET <= 20%%!");
+                    }
+                    if (diag.c204VglBudgetExhausted) {
+                        ImGui::TextColored(ImVec4(1.0f, 0.30f, 0.30f, 1.0f), "ALERT: 54,000 C VGL BUDGET EXHAUSTED!");
+                    }
                     ImGui::Text(
                         "Horizons   : -:%llu | 0:%llu | +:%llu",
                         static_cast<unsigned long long>(diag.c204NegativeHorizonCells),

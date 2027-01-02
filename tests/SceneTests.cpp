@@ -59,6 +59,13 @@ namespace {
         original.physicsProfile.unifiedField.titorC204.injectedChargeCoulombs = 201600.0;
         original.physicsProfile.unifiedField.titorC204.targetDisplacementYears = -61.0;
         original.physicsProfile.unifiedField.titorC204.payloadMassKg = 1920.0;
+        original.physicsProfile.unifiedField.titorC204.gridDepthZ = 21U;
+        original.physicsProfile.unifiedField.titorC204.gridHalfExtentZM = 4.5;
+        original.physicsProfile.unifiedField.titorC204.sliceZM = -0.85;
+        original.physicsProfile.unifiedField.titorC204.groundPlaneZM = -0.90;
+        original.physicsProfile.unifiedField.titorC204.steeringSpinAzimuthDeg = 45.0;
+        original.physicsProfile.unifiedField.titorC204.enforceVglBudgetAbort = false;
+        original.physicsProfile.unifiedField.titorC204.enableGeodesicRayTracing = false;
         original.physicsProfile.unifiedField.collier.observerDensity = 5.0;
         original.physicsProfile.unifiedField.collier.temporalAxis = {0.6, 0.8, 0.0};
         original.physicsProfile.unifiedField.collier.spaceTimeMixingAngle = 0.25;
@@ -95,6 +102,13 @@ namespace {
         ExpectTrue(std::abs(restored.physicsProfile.unifiedField.titorC204.powerLevelPercent - 75.0) < 1e-12, "TitorC204 powerLevelPercent preserved", testName);
         ExpectTrue(std::abs(restored.physicsProfile.unifiedField.titorC204.injectedChargeCoulombs - 201600.0) < 1e-9, "TitorC204 charge preserved", testName);
         ExpectTrue(std::abs(restored.physicsProfile.unifiedField.titorC204.payloadMassKg - 1920.0) < 1e-12, "TitorC204 payloadMassKg preserved", testName);
+        ExpectTrue(restored.physicsProfile.unifiedField.titorC204.gridDepthZ == 21U, "TitorC204 gridDepthZ preserved", testName);
+        ExpectTrue(std::abs(restored.physicsProfile.unifiedField.titorC204.gridHalfExtentZM - 4.5) < 1e-12, "TitorC204 gridHalfExtentZM preserved", testName);
+        ExpectTrue(std::abs(restored.physicsProfile.unifiedField.titorC204.sliceZM - (-0.85)) < 1e-12, "TitorC204 sliceZM preserved", testName);
+        ExpectTrue(std::abs(restored.physicsProfile.unifiedField.titorC204.groundPlaneZM - (-0.90)) < 1e-12, "TitorC204 groundPlaneZM preserved", testName);
+        ExpectTrue(std::abs(restored.physicsProfile.unifiedField.titorC204.steeringSpinAzimuthDeg - 45.0) < 1e-12, "TitorC204 steeringSpinAzimuthDeg preserved", testName);
+        ExpectTrue(!restored.physicsProfile.unifiedField.titorC204.enforceVglBudgetAbort, "TitorC204 enforceVglBudgetAbort preserved", testName);
+        ExpectTrue(!restored.physicsProfile.unifiedField.titorC204.enableGeodesicRayTracing, "TitorC204 enableGeodesicRayTracing preserved", testName);
         ExpectTrue(std::abs(restored.physicsProfile.unifiedField.collier.observerDensity - 5.0) < 1e-12, "Collier observerDensity preserved", testName);
         ExpectTrue(std::abs(restored.physicsProfile.unifiedField.collier.temporalAxis[0] - 0.6) < 1e-12 &&
                    std::abs(restored.physicsProfile.unifiedField.collier.temporalAxis[1] - 0.8) < 1e-12, "Collier temporalAxis preserved", testName);

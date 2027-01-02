@@ -49,11 +49,15 @@ namespace umgebung::models::thinkers {
         m_params = params;
         RefreshCalibratedRates();
 
-        // Reset all mission timers, accumulators, life-support, and optical flags.
+        // Reset all mission timers, accumulators, VGL budget, life-support, and optical flags.
         m_rampFraction = 0.0;
         m_stateTimerSec = 0.0;
         m_vglTimerSec = 0.0;
         m_vglCheckCount = 0ULL;
+        m_vglExpendedChargeCoulombs = 0.0;
+        m_vglRemainingChargeCoulombs = std::max(0.0, m_params.vglChargeBudgetCoulombs);
+        m_vglBudgetWarning = false;
+        m_vglBudgetExhausted = false;
         m_bordaConsensusSpread = 0.0;
         m_expendedChargeCoulombs = 0.0;
         m_elapsedDisplacedYears = 0.0;
@@ -64,6 +68,7 @@ namespace umgebung::models::thinkers {
         m_carbonSensorAlert = false;
         m_uvBurstActive = false;
         m_opticalBlackoutActive = false;
+        m_geodesicOptics = C204GeodesicOpticalSummary{};
         m_originReturnTriggered = false;
         m_abortReason.clear();
 
@@ -86,6 +91,21 @@ namespace umgebung::models::thinkers {
             ? std::string("Manual pilot abort: Automatic Origin Return engaged.")
             : std::move(reason);
         m_stateTimerSec = 0.0;
+    }
+
+    void TitorC204FlightController::ApplyGeodesicOpticalTelemetry(
+        const C204GeodesicOpticalSummary& summary
+    ) noexcept {
+        m_geodesicOptics = summary;
+        if (!summary.valid || summary.totalRays == 0U) {
+            return;
+        }
+        // Physical optical phase triggers driven strictly by 3D null-geodesic ray-tracing:
+        //   1. Total Optical Blackout: outward null rays trap at the Null Time Event Horizon (g_00 >= 0).
+        //   2. Rainbow Lensing + UV Blueshift: escaping rays cross the UV-B/C gravitational blueshift threshold.
+        m_opticalBlackoutActive = (summary.escapeFraction <= c204::kGeodesicBlackoutEscapeThreshold);
+        m_uvBurstActive = (!m_opticalBlackoutActive) &&
+                          (summary.maxBlueshiftFactor >= c204::kGeodesicUvBlueshiftThreshold);
     }
 
     void TitorC204FlightController::Step(double dt, double simTime) {
@@ -172,18 +192,27 @@ namespace umgebung::models::thinkers {
                 break;
 
             case C204OperationalState::RampUp: {
-                // Smooth cubic Hermite S-curve field expansion across `rampUpDurationSec`;
-                // the final 1.0 s triggers rainbow gravitational blueshift & UV radiation burst.
+                // Smooth convex ramp curve u(f) = 0.05 + 0.95 * f^6 across `rampUpDurationSec`
+                // so the Null Time Horizon approaches the pilot cabin (r = 1.8 m) cleanly during
+                // the final ~1.5 s (driving physical geodesic UV blueshift before closing into
+                // complete optical blackout at f = 1.0). When running standalone on CPU without
+                // GPU ray-tracing (`!m_geodesicOptics.valid`), retains the 1.0 s UV timer fallback.
                 const double frac = std::clamp(m_stateTimerSec / rampDur, 0.0, 1.0);
-                m_rampFraction = 0.05 + 0.95 * (frac * frac * (3.0 - 2.0 * frac));
-                const double timeLeft = rampDur - m_stateTimerSec;
-                m_uvBurstActive = (timeLeft <= c204::kUvBurstDurationSec && timeLeft > 0.0);
-                m_opticalBlackoutActive = false;
+                const double f2 = frac * frac;
+                const double f6 = f2 * f2 * f2;
+                m_rampFraction = 0.05 + (0.95 * f6);
+                if (!m_geodesicOptics.valid) {
+                    const double timeLeft = rampDur - m_stateTimerSec;
+                    m_uvBurstActive = (timeLeft <= c204::kUvBurstDurationSec && timeLeft > 0.0);
+                    m_opticalBlackoutActive = false;
+                }
                 m_expendedChargeCoulombs += (m_effectiveChargeCoulombs / c204::kSecondsPerHour) * m_rampFraction * absDt;
                 if (m_stateTimerSec >= rampDur) {
                     m_rampFraction = 1.0;
-                    m_uvBurstActive = false;
-                    m_opticalBlackoutActive = true;
+                    if (!m_geodesicOptics.valid) {
+                        m_uvBurstActive = false;
+                        m_opticalBlackoutActive = true;
+                    }
                     m_state = C204OperationalState::TemporalTransit;
                     m_stateTimerSec = 0.0;
                     m_vglTimerSec = 0.0;
@@ -192,10 +221,12 @@ namespace umgebung::models::thinkers {
             }
 
             case C204OperationalState::TemporalTransit: {
-                // Steady full-power temporal displacement under total exterior optical blackout.
+                // Steady full-power temporal displacement under exterior optical blackout.
                 m_rampFraction = 1.0;
-                m_uvBurstActive = false;
-                m_opticalBlackoutActive = true;
+                if (!m_geodesicOptics.valid) {
+                    m_uvBurstActive = false;
+                    m_opticalBlackoutActive = true;
+                }
 
                 // Advance displaced external worldline years using exact wave penetration rate.
                 const double deltaYearsMag = (m_penetrationRateYrsPerHr / c204::kSecondsPerHour) * absDt;
@@ -207,14 +238,45 @@ namespace umgebung::models::thinkers {
                 // Integrate directional electrical charge expenditure across transit.
                 m_expendedChargeCoulombs += (m_effectiveChargeCoulombs / c204::kSecondsPerHour) * absDt;
 
-                // Advance 240-second Variable Gravity Lock (VGL) baseline polling timer.
+                // Advance 240-second Variable Gravity Lock (VGL) baseline polling timer and enforce
+                // the verbatim 54,000 C VGL electrical charge budget (10 pulses / 40 min transit).
                 m_vglTimerSec += absDt;
                 if (m_vglTimerSec >= vglInterval) {
                     const std::uint64_t pulses = static_cast<std::uint64_t>(m_vglTimerSec / vglInterval);
                     m_vglCheckCount += pulses;
                     m_vglTimerSec = std::fmod(m_vglTimerSec, vglInterval);
-                    // Each VGL pulse consumes a portion of the 54,000 C VGL total budget.
-                    m_expendedChargeCoulombs += static_cast<double>(pulses) * (m_params.vglChargeBudgetCoulombs / 10.0);
+
+                    const double vglBudget = std::max(0.0, m_params.vglChargeBudgetCoulombs);
+                    const double pulseCharge = static_cast<double>(pulses) * (vglBudget / 10.0);
+                    m_expendedChargeCoulombs += pulseCharge;
+                    m_vglExpendedChargeCoulombs += pulseCharge;
+                    m_vglRemainingChargeCoulombs = std::max(0.0, vglBudget - m_vglExpendedChargeCoulombs);
+
+                    if (vglBudget > 0.0) {
+                        if (m_vglRemainingChargeCoulombs <= (c204::kVglBudgetWarningFraction * vglBudget) + 1.0e-6) {
+                            m_vglBudgetWarning = true;
+                        }
+                        if (m_vglExpendedChargeCoulombs >= vglBudget - 1.0e-6) {
+                            const bool firstExhaustion = !m_vglBudgetExhausted;
+                            m_vglBudgetExhausted = true;
+                            if (firstExhaustion) {
+                                spdlog::warn(
+                                    "TitorC204FlightController: VGL charge budget ({:.0f} C) exhausted after {} pulses.",
+                                    vglBudget,
+                                    static_cast<unsigned long long>(m_vglCheckCount)
+                                );
+                            }
+                            if (m_params.enforceVglBudgetAbort && !m_originReturnTriggered) {
+                                m_originReturnTriggered = true;
+                                m_state = C204OperationalState::OriginReturnAbort;
+                                m_abortReason =
+                                    "VGL electrical charge budget (54,000 C) exhausted after 10 pulses; Automatic Origin Return engaged.";
+                                m_stateTimerSec = 0.0;
+                                break;
+                            }
+                        }
+                    }
+
                     m_state = C204OperationalState::VglPulseCheck;
                     m_stateTimerSec = 0.0;
                 }
@@ -235,8 +297,10 @@ namespace umgebung::models::thinkers {
             case C204OperationalState::VglPulseCheck: {
                 // Brief 2-second pulsed terrestrial gravity re-synchronization check before resuming transit.
                 m_rampFraction = 1.0;
-                m_uvBurstActive = false;
-                m_opticalBlackoutActive = true;
+                if (!m_geodesicOptics.valid) {
+                    m_uvBurstActive = false;
+                    m_opticalBlackoutActive = true;
+                }
                 m_worldlineDivergencePct = ComputeC204WorldlineDivergencePct(
                     m_elapsedDisplacedYears, m_vglCheckCount, m_bordaConsensusSpread
                 );
@@ -252,8 +316,10 @@ namespace umgebung::models::thinkers {
                 constexpr double kCooldownDurationSec = 5.0;
                 const double frac = std::clamp(m_stateTimerSec / kCooldownDurationSec, 0.0, 1.0);
                 m_rampFraction = 1.0 - frac;
-                m_uvBurstActive = false;
-                m_opticalBlackoutActive = (m_rampFraction > 0.35);
+                if (!m_geodesicOptics.valid) {
+                    m_uvBurstActive = false;
+                    m_opticalBlackoutActive = (m_rampFraction > 0.35);
+                }
                 break;
             }
 
@@ -270,8 +336,10 @@ namespace umgebung::models::thinkers {
                     m_currentWorldlineYear = m_params.departureYear;
                     m_rampFraction = std::max(0.0, m_rampFraction - (0.2 * absDt));
                 }
-                m_uvBurstActive = false;
-                m_opticalBlackoutActive = (m_rampFraction > 0.45);
+                if (!m_geodesicOptics.valid) {
+                    m_uvBurstActive = false;
+                    m_opticalBlackoutActive = (m_rampFraction > 0.45);
+                }
                 break;
             }
         }
@@ -293,10 +361,18 @@ namespace umgebung::models::thinkers {
 
     std::string TitorC204FlightController::GetOpticalPhase() const {
         if (m_opticalBlackoutActive) {
-            return "Total Blackout (Optical Trapping Horizon Closed)";
+            return m_geodesicOptics.valid
+                ? "Total Blackout (Null Geodesics Trapped at g_00 = 0)"
+                : "Total Blackout (Optical Trapping Horizon Closed)";
         }
         if (m_uvBurstActive) {
-            return "Rainbow Lensing + UV Burst (Eye Protection Required!)";
+            return m_geodesicOptics.valid
+                ? "Rainbow Lensing + UV Blueshift (Geodesic Ray-Traced)"
+                : "Rainbow Lensing + UV Burst (Eye Protection Required!)";
+        }
+        if (m_geodesicOptics.valid &&
+            (m_geodesicOptics.maxBlueshiftFactor >= 1.08 || m_geodesicOptics.meanDeflectionRad >= 0.02)) {
+            return "Gravitational Lensing Onset (Geodesic Blueshift Climbing)";
         }
         if (m_state == C204OperationalState::RampUp) {
             return "Gravitational Lensing Onset (Blueshift Climbing)";
@@ -315,6 +391,10 @@ namespace umgebung::models::thinkers {
         snap.vglNextCheckCountdownSec = std::max(0.0, vglInterval - m_vglTimerSec);
         snap.vglPulseEnvelope = GetVglPulseEnvelope();
         snap.vglCheckCount = m_vglCheckCount;
+        snap.vglExpendedChargeCoulombs = m_vglExpendedChargeCoulombs;
+        snap.vglRemainingChargeCoulombs = m_vglRemainingChargeCoulombs;
+        snap.vglBudgetWarning = m_vglBudgetWarning;
+        snap.vglBudgetExhausted = m_vglBudgetExhausted;
         snap.bordaConsensusSpread = m_bordaConsensusSpread;
         snap.effectiveChargeCoulombs = m_effectiveChargeCoulombs;
         snap.expendedChargeCoulombs = m_expendedChargeCoulombs;
@@ -328,6 +408,7 @@ namespace umgebung::models::thinkers {
         snap.carbonSensorAlert = m_carbonSensorAlert;
         snap.uvBurstActive = m_uvBurstActive;
         snap.opticalBlackoutActive = m_opticalBlackoutActive;
+        snap.geodesicOptics = m_geodesicOptics;
         snap.originReturnTriggered = m_originReturnTriggered;
         snap.isForwardTravel = m_isForwardTravel;
         snap.abortReason = m_abortReason;
@@ -353,11 +434,24 @@ namespace umgebung::models::thinkers {
         outDiagnostics.c204OpticalPhase = GetOpticalPhase();
         outDiagnostics.c204VglCheckCount = m_vglCheckCount;
         outDiagnostics.c204VglNextCheckCountdownSec = std::max(0.0, vglInterval - m_vglTimerSec);
+        outDiagnostics.c204VglExpendedChargeCoulombs = m_vglExpendedChargeCoulombs;
+        outDiagnostics.c204VglRemainingChargeCoulombs = m_vglRemainingChargeCoulombs;
+        outDiagnostics.c204VglBudgetWarning = m_vglBudgetWarning;
+        outDiagnostics.c204VglBudgetExhausted = m_vglBudgetExhausted;
         outDiagnostics.c204BordaConsensusSpread = m_bordaConsensusSpread;
         outDiagnostics.c204CabinOxygenPct = m_cabinOxygenPct;
         outDiagnostics.c204CarbonSensorAlert = m_carbonSensorAlert;
         outDiagnostics.c204UvBurstActive = m_uvBurstActive;
         outDiagnostics.c204OpticalBlackoutActive = m_opticalBlackoutActive;
+        outDiagnostics.c204RayTracingActive = m_geodesicOptics.valid;
+        outDiagnostics.c204RayTotalCount = m_geodesicOptics.totalRays;
+        outDiagnostics.c204RayEscapedCount = m_geodesicOptics.escapedRays;
+        outDiagnostics.c204RayTrappedCount = m_geodesicOptics.trappedRays;
+        outDiagnostics.c204RayEscapeFraction = m_geodesicOptics.escapeFraction;
+        outDiagnostics.c204RayMaxBlueshiftFactor = m_geodesicOptics.maxBlueshiftFactor;
+        outDiagnostics.c204RayMinRedshiftFactor = m_geodesicOptics.minRedshiftFactor;
+        outDiagnostics.c204RayMeanDeflectionRad = m_geodesicOptics.meanDeflectionRad;
+        outDiagnostics.c204RayMaxEnergyError = m_geodesicOptics.maxEnergyConservationError;
         outDiagnostics.c204OriginReturnTriggered = m_originReturnTriggered;
         outDiagnostics.c204AbortReason = m_abortReason;
         outDiagnostics.c204IsForwardTravel = m_isForwardTravel;

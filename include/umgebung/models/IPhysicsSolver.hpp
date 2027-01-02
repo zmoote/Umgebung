@@ -61,6 +61,47 @@ namespace umgebung::models {
     };
 
     /**
+     * @struct FieldGrid3DSnapshot
+     * @brief Host-accessible 3D spatial volumetric field snapshot produced by
+     *        3D-capable GPU solvers (such as `Thinker::TitorC204`) exposing full
+     *        3D metric distortion $|1 + g_{00}^{\text{eff}}(x,y,z)|$, 3D shift vector
+     *        $\boldsymbol{\beta}(x,y,z)$, and 3D ADM Eulerian energy density $\rho_E(x,y,z)$.
+     */
+    struct FieldGrid3DSnapshot {
+        /** @brief Grid cell width $N_x$. */
+        std::uint32_t width{0U};
+
+        /** @brief Grid cell height $N_y$. */
+        std::uint32_t height{0U};
+
+        /** @brief Grid cell depth $N_z$. */
+        std::uint32_t depth{0U};
+
+        /** @brief Physical XY half-extent $L_{xy}$ (coordinates span $[-L_{xy}, +L_{xy}]^2$). */
+        double domainHalfExtentXY{2.0};
+
+        /** @brief Physical Z half-extent $L_z$ (coordinates span $[-L_z, +L_z]$). */
+        double domainHalfExtentZ{4.0};
+
+        /** @brief Flat (`(iz * height + iy) * width + ix`) 3D scalar distortion $|1 + g_{00}^{\text{eff}}|$. */
+        std::vector<double> scalarField;
+
+        /** @brief Flat 3D signed metric component $g_{00}^{\text{eff}}(x, y, z)$. */
+        std::vector<double> metricG00Field;
+
+        /** @brief Flat 3D ADM Eulerian energy density $\rho_E(x, y, z)$ in $\text{J/m}^3$. */
+        std::vector<double> admEnergyDensityFieldSI;
+
+        /** @brief Flat 3D shift vector components $\beta_x, \beta_y, \beta_z$ (dimensionless $v/c$). */
+        std::vector<double> shiftBetaX;
+        std::vector<double> shiftBetaY;
+        std::vector<double> shiftBetaZ;
+
+        /** @brief Human-readable quantity label. */
+        std::string fieldLabel;
+    };
+
+    /**
      * @struct RadialProfileSnapshot
      * @brief 1D radial horizon or logarithmic multi-scale analytical profile
      *        produced by `SimulationDomain::RadialAndScaleProfile` solvers.
@@ -217,6 +258,72 @@ namespace umgebung::models {
         /** @brief Kerr equatorial retrograde circular photon orbit radius $r_2 / M$ (Pohlman `US20060073976A1`). */
         double c204KerrRetrogradePhotonR{0.0};
 
+        // --- C204 Upgrade 1/2: Weak-Field Lapse Perturbation, 3D Shift & Ground-Plane Ergosphere Slice ---
+        /** @brief Weak-field lapse perturbation $\delta_\alpha = \Phi_{\text{cabin}} / c^2 \sim -5\times 10^{-16}$ at cabin probe. */
+        double c204AdmLapsePerturbationAtCabin{0.0};
+        /** @brief 3D orthogonal dual-singularity shift vector $(\beta_x, \beta_y, \beta_z)$ at cabin probe (dimensionless $v/c$). */
+        scene::Vec3d c204ShiftBetaAtCabin{};
+        /** @brief Active vertical visualization slice coordinate $z_{\text{slice}}$ (m). */
+        double c204SliceZM{0.0};
+        /** @brief True 3D volumetric grid depth $N_z$ (`>= 3`). */
+        std::uint32_t c204GridDepthZ{17U};
+        /** @brief Ground-plane ($z = z_{\text{ground}}$) front ($x > 0$) Negative Ergosphere lobe cell count ($g_{00} > 0$). */
+        std::uint64_t c204GroundFrontNegativeLobeCells{0ULL};
+        /** @brief Ground-plane ($z = z_{\text{ground}}$) rear ($x < 0$) Negative Ergosphere lobe cell count ($g_{00} > 0$). */
+        std::uint64_t c204GroundRearNegativeLobeCells{0ULL};
+        /** @brief Ground-plane ($z = z_{\text{ground}}$) central ($|x| < 1.0\,\text{m}$) Positive Ergosphere lobe cell count ($g_{00} < 0$). */
+        std::uint64_t c204GroundCenterPositiveLobeCells{0ULL};
+        /** @brief Ground-plane ($z = z_{\text{ground}}$) total Negative Ergosphere footprint area ($\text{m}^2$). */
+        double c204GroundNegativeFootprintAreaM2{0.0};
+
+        // --- C204 Upgrade 3: 3+1 ADM Extrinsic Curvature, Hamiltonian & Momentum Constraints ---
+        /** @brief Peak magnitude of the 3D York extrinsic curvature expansion scalar $\max |\theta| = \max |K|$ ($\text{m}^{-1}$). */
+        double c204AdmMaxYorkExpansion{0.0};
+        /** @brief Minimum (most negative) 3D Eulerian energy density $\min \rho_E \le 0$ ($\text{J/m}^3$, Weak Energy Condition violation). */
+        double c204AdmMinEnergyDensitySI{0.0};
+        /** @brief Maximum 3D Eulerian energy density $\max \rho_E$ ($\text{J/m}^3$). */
+        double c204AdmMaxEnergyDensitySI{0.0};
+        /** @brief Integrated 3D exotic (WEC-violating, $\rho_E < 0$) energy requirement $\iiint_{\rho_E < 0} \rho_E\,dV \le 0$ in Joules. */
+        double c204AdmExoticEnergyTotalJ{0.0};
+        /** @brief Count of 3D grid cells inside the active envelope violating the Weak Energy Condition ($\rho_E < 0$). */
+        std::uint64_t c204AdmWecViolationCells{0ULL};
+        /** @brief Peak 3D ADM Momentum constraint residual norm $\max \|\boldsymbol{\mathcal{M}}\|$ ($\text{m}^{-2}$). */
+        double c204AdmMaxMomentumConstraintInvM2{0.0};
+        /** @brief RMS 3D ADM Momentum constraint residual norm ($\text{m}^{-2}$). */
+        double c204AdmL2MomentumConstraintInvM2{0.0};
+        /** @brief Peak Eulerian momentum flux density $\max \frac{c^4}{8\pi G}\|\boldsymbol{\mathcal{M}}\|$ ($\text{J/m}^3$). */
+        double c204AdmMaxMomentumDensitySI{0.0};
+
+        // --- C204 Upgrade 4: Physical 3D Null-Geodesic Ray-Tracing Optics ---
+        /** @brief True when optical UV-burst / blackout flags are driven by GPU 3D null-geodesic ray-tracing. */
+        bool c204RayTracingActive{false};
+        /** @brief Total outward 3D null geodesics launched from the cabin probe $(x_{\text{cabin}}, 0, 0)$. */
+        std::uint32_t c204RayTotalCount{0U};
+        /** @brief Count of null geodesics escaping cleanly to the flat exterior Minkowski boundary. */
+        std::uint32_t c204RayEscapedCount{0U};
+        /** @brief Count of null geodesics trapped at/inside the Null Time Event Horizon ($g_{00} \ge 0$). */
+        std::uint32_t c204RayTrappedCount{0U};
+        /** @brief Escaping ray fraction `escaped / total` in $[0, 1]$ (`<= 0.05` triggers dynamic optical blackout). */
+        double c204RayEscapeFraction{1.0};
+        /** @brief Peak gravitational/frame-dragging blueshift factor $\max (\omega_{\text{cabin}} / \omega_\infty)$ across escaping rays (`>= 2.2` triggers UV burst). */
+        double c204RayMaxBlueshiftFactor{1.0};
+        /** @brief Minimum redshift factor $\min (\omega_{\text{cabin}} / \omega_\infty)$ across escaping rays (quantifies rainbow dispersion span). */
+        double c204RayMinRedshiftFactor{1.0};
+        /** @brief Mean geodesic lensing deflection angle (radians) across escaping rays. */
+        double c204RayMeanDeflectionRad{0.0};
+        /** @brief Maximum relative Killing-energy conservation error $|E_{\text{end}} - E_0| / |E_0|$ across escaping rays. */
+        double c204RayMaxEnergyError{0.0};
+
+        // --- C204 Upgrade 5: Enforced 54,000 C VGL Charge Budget Tracking ---
+        /** @brief Cumulative VGL electrical charge consumed across completed 240-second pulses (Coulombs). */
+        double c204VglExpendedChargeCoulombs{0.0};
+        /** @brief Remaining VGL electrical charge budget out of `54,000 C` (Coulombs). */
+        double c204VglRemainingChargeCoulombs{54000.0};
+        /** @brief True when remaining VGL budget drops to $\le 20\%$ ($\le 10{,}800\,\text{C}$). */
+        bool c204VglBudgetWarning{false};
+        /** @brief True when the `54,000 C` VGL charge budget is fully exhausted ($\ge 10$ pulses / 40 min). */
+        bool c204VglBudgetExhausted{false};
+
         // Tier 2 Alex Collier (Andromedan 6S+3T Cosmology & 11+1 Densities) Telemetry
         /** @brief True when the active solver populates Alex Collier 6S+3T telemetry fields. */
         bool hasCollierTelemetry{false};
@@ -279,6 +386,12 @@ namespace umgebung::models {
 
         /** @brief Downloads a 2D spatial field snapshot (valid when `GetDomain() == FieldGrid2D`). */
         [[nodiscard]] virtual bool FetchFieldGrid2DSnapshot(FieldGrid2DSnapshot& outSnapshot) {
+            (void)outSnapshot;
+            return false;
+        }
+
+        /** @brief Downloads a 3D volumetric field snapshot when supported by a 3D-capable GPU solver. */
+        [[nodiscard]] virtual bool FetchFieldGrid3DSnapshot(FieldGrid3DSnapshot& outSnapshot) {
             (void)outSnapshot;
             return false;
         }

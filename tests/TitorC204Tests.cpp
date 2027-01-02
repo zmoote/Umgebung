@@ -118,11 +118,22 @@ namespace {
         const double r2Spin = ComputeKerrRetrogradePhotonRadius(1.0, 0.92);
         ExpectTrue(r1Spin >= 1.0 && r1Spin < 3.0 && r2Spin > 3.0 && r2Spin <= 4.0, "Kerr photon orbits satisfy M <= r1 < 3M < r2 <= 4M", testName);
 
-        // 4. Van Den Broeck ellipsoidal shaping & 170-deg aft X-ray venting cone.
+        // 4. Van Den Broeck ellipsoidal shaping, exact derivative, & true 3D solid 170-deg aft X-ray venting cone.
         ExpectTrue(std::abs(ComputeVanDenBroeckShapingFactor(0.0, 4.0) - 1.0) < 1e-14, "Van Den Broeck f(0) == 1.0", testName);
         ExpectTrue(ComputeVanDenBroeckShapingFactor(2.0, 4.0) < 1.0e-3, "Van Den Broeck exterior screened (f(2) < 1e-3)", testName);
-        ExpectTrue(IsPointInC204XRayVentCone(-5.0, 0.0, 0.0, 170.0), "Aft point (-5, 0) inside 170 deg X-ray cone", testName);
-        ExpectTrue(!IsPointInC204XRayVentCone(+1.8, 0.0, 0.0, 170.0), "Forward pilot cabin (+1.8, 0) safely outside aft X-ray cone", testName);
+        {
+            const double rProbe = 0.85;
+            const double eps = 1.0e-6;
+            const double dfNum = (ComputeVanDenBroeckShapingFactor(rProbe + eps, 4.0) -
+                                  ComputeVanDenBroeckShapingFactor(rProbe - eps, 4.0)) / (2.0 * eps);
+            const double dfAna = ComputeVanDenBroeckShapingDerivative(rProbe, 4.0);
+            ExpectTrue(dfAna < 0.0 && std::abs(dfAna - dfNum) < 1.0e-9,
+                       "Van Den Broeck analytical df/dr_ell matches numerical central difference", testName);
+        }
+        ExpectTrue(IsPointInC204XRayVentCone(-5.0, 0.0, 0.0, 0.0, 170.0), "Aft point (-5, 0, 0) inside 3D 170 deg X-ray cone", testName);
+        ExpectTrue(IsPointInC204XRayVentCone(-5.0, 0.0, 3.0, 0.0, 170.0), "Aft off-plane point (-5, 0, 3) inside 3D solid X-ray cone", testName);
+        ExpectTrue(!IsPointInC204XRayVentCone(-0.1, 0.0, 5.0, 0.0, 170.0), "Nearly vertical point (-0.1, 0, 5) outside 3D 170 deg solid X-ray cone", testName);
+        ExpectTrue(!IsPointInC204XRayVentCone(+1.8, 0.0, 0.0, 0.0, 170.0), "Forward pilot cabin (+1.8, 0, 0) safely outside aft X-ray cone", testName);
 
         // 5. Triple-computer Borda error-correcting consensus voting.
         double consensus = 0.0;
@@ -139,9 +150,16 @@ namespace {
         ExpectTrue(std::abs(consensus - 1.0) < 1e-15, "2-computer degraded consensus == 1.0", testName);
         ExpectTrue(!EvaluateC204BordaConsensus(1.0, 1.0, 1.0, true, false, false, consensus, spread), "Fails safely with < 2 active computers", testName);
 
-        // 6. ADM lapse-gradient proper acceleration helpers (a_adm = c^2 |grad ln|alpha||).
+        // 6. Weak-field log1p ADM lapse-gradient helpers & ADM Hamiltonian WEC constraint parity with AlcubierreGR.
         ExpectTrue(std::abs(ComputeSafeLogAbsLapse(1.0)) < 1e-15, "ln|alpha=1| == 0", testName);
         ExpectTrue(std::isfinite(ComputeSafeLogAbsLapse(0.0)), "Safe log-lapse remains finite at alpha=0", testName);
+        ExpectTrue(ComputeSafeLog1pLapsePerturbation(0.0) == 0.0, "log1p(delta=0) == 0", testName);
+        {
+            const double tinyDelta = -5.115209e-16;
+            const double log1pVal = ComputeSafeLog1pLapsePerturbation(tinyDelta);
+            ExpectTrue(std::abs(log1pVal - tinyDelta) / std::abs(tinyDelta) < 1.0e-12,
+                       "ComputeSafeLog1pLapsePerturbation avoids IEEE-754 FP64 cancellation at ~5e-16", testName);
+        }
         ExpectTrue(ComputeAdmProperAccelFromGradLnAlphaG(0.0) == 0.0, "Zero lapse gradient yields 0 G", testName);
         const double expected1GGrad = c204::kStandardGravitySI / (constants::kSpeedOfLightSI * constants::kSpeedOfLightSI);
         ExpectTrue(std::abs(ComputeAdmProperAccelFromGradLnAlphaG(expected1GGrad) - 1.0) < 1e-12,
@@ -150,6 +168,39 @@ namespace {
                    "ADM-cabin residual == |a_adm - a_cabin|", testName);
         ExpectTrue(std::abs(ComputeAdmCabinAccelRatio(3.7, 1.85) - 2.0) < 1e-12,
                    "ADM-cabin ratio == a_adm / a_cabin", testName);
+
+        // Verify ADM Hamiltonian constraint helper matches AlcubierreGR Eq. 19 identically!
+        {
+            using namespace umgebung::models::mainstream;
+            const double R = 6.0;
+            const double sigma = 1.0;
+            const double betaS = 1.25;
+            const double xTest = 2.0;
+            const double yTest = 5.5;
+            const double rs = std::hypot(xTest, yTest);
+            const double dfDr = ComputeAlcubierreShapingDerivative(rs, R, sigma);
+            const double kxx = -betaS * (xTest / rs) * dfDr;
+            const double kxy = -0.5 * betaS * (yTest / rs) * dfDr;
+            const double rhoAdm = ComputeAdmHamiltonianEnergyDensitySI(kxx, 0.0, 0.0, kxy, 0.0, 0.0, 0.0);
+            const double rhoAlc = ComputeAlcubierreEnergyDensitySI(yTest, rs, dfDr, betaS);
+            ExpectTrue(rhoAdm < 0.0 && std::abs(rhoAdm - rhoAlc) / std::abs(rhoAlc) < 1.0e-12,
+                       "ADM Hamiltonian rho_E matches textbook AlcubierreGR Eq. 19 to machine precision", testName);
+        }
+
+        // Verify 3D orthogonal dual-singularity shift vector produces genuine out-of-plane beta_z != 0
+        // and exact 1.85 G weak-field cabin potential calibration.
+        {
+            const C204MetricPointSample ptCabin = EvaluateC204EffectiveMetricPoint(
+                1.8, 0.0, 0.0, 0.0, 1.0, 1.0,
+                1.5, 11.0, 3.0, 3.0, 0.48, 1.8, 3.84, 6.5, 4.0, 170.0, 0.75, false, 0.0, 90.0
+            );
+            ExpectTrue(std::abs(ptCabin.properAccelG - 1.85) < 1.0e-12,
+                       "Weak-field screened cabin potential calibrates exactly to 1.85 G at (1.8, 0, 0)", testName);
+            ExpectTrue(ptCabin.lapsePerturbationDelta < -1.0e-16 && ptCabin.lapsePerturbationDelta > -1.0e-14,
+                       "Weak-field lapse perturbation delta_alpha is O(10^-16) at cabin", testName);
+            ExpectTrue(std::abs(ptCabin.shiftBetaZ) > 0.25,
+                       "Orthogonal Steering Singularity spin generates genuine 3D out-of-plane shift beta_z", testName);
+        }
     }
 
     /**
@@ -247,9 +298,71 @@ namespace {
         ExpectTrue(!ctrl.IsOriginReturnTriggered() && ctrl.GetState() == C204OperationalState::TemporalTransit,
                    "Degraded 2-computer Borda voting keeps mission operating nominally", testName);
 
-        // 3. Long transit trapped air-pocket O2 depletion -> triggers carbon sensor alert (< 25% O2).
+        // 3. Enforce verbatim 54,000 C VGL charge budget (10 pulses / 40 min of transit -> warning & OriginReturnAbort)!
+        {
+            TitorC204Params vglBudgetMission = shortMission;
+            vglBudgetMission.targetDisplacementYears = -61.0;
+            vglBudgetMission.enforceVglBudgetAbort = true;
+            ctrl.Reset(vglBudgetMission);
+            double tVgl = 0.0;
+            // Clear 2 s VGL baseline + 10 s RampUp -> enter TemporalTransit.
+            for (int s = 0; s < 15; ++s) { ctrl.Step(1.0, tVgl); tVgl += 1.0; }
+            ExpectTrue(ctrl.GetState() == C204OperationalState::TemporalTransit, "VGL budget test in TemporalTransit", testName);
+
+            // Step through 8 VGL pulses (8 * 240 s + 8 * 2 s pulse checks = 1,936 s -> 43,200 C used, 10,800 C = 20% left).
+            for (int s = 0; s < 1950; ++s) { ctrl.Step(1.0, tVgl); tVgl += 1.0; }
+            auto telWarn = ctrl.GetTelemetry();
+            ExpectTrue(telWarn.vglCheckCount == 8ULL, "8 VGL pulses executed after ~32 min transit", testName);
+            ExpectTrue(telWarn.vglBudgetWarning && !telWarn.vglBudgetExhausted,
+                       "VGL charge budget warning activates at <= 20% remaining (10,800 C)", testName);
+            ExpectTrue(!telWarn.originReturnTriggered, "Mission continues nominally prior to 10th VGL pulse", testName);
+
+            // Step through the 9th and 10th VGL pulses (+500 s -> 54,000 C fully exhausted -> OriginReturnAbort!).
+            for (int s = 0; s < 520; ++s) { ctrl.Step(1.0, tVgl); tVgl += 1.0; }
+            auto telExhausted = ctrl.GetTelemetry();
+            ExpectTrue(telExhausted.vglCheckCount >= 10ULL, "10th VGL pulse reached at 40 min transit", testName);
+            ExpectTrue(telExhausted.vglBudgetExhausted && telExhausted.vglRemainingChargeCoulombs <= 1.0e-6,
+                       "54,000 C VGL charge budget fully exhausted after 10 pulses", testName);
+            ExpectTrue(telExhausted.originReturnTriggered &&
+                       telExhausted.state == C204OperationalState::OriginReturnAbort,
+                       "Exhausting 54,000 C VGL budget automatically triggers OriginReturnAbort", testName);
+        }
+
+        // 4. Physical geodesic ray-tracing optical telemetry override verification.
+        {
+            ctrl.Reset(shortMission);
+            C204GeodesicOpticalSummary geoUv{};
+            geoUv.valid = true;
+            geoUv.totalRays = 64U;
+            geoUv.escapedRays = 48U;
+            geoUv.trappedRays = 16U;
+            geoUv.escapeFraction = 0.75;
+            geoUv.maxBlueshiftFactor = 3.4;
+            geoUv.minRedshiftFactor = 0.65;
+            ctrl.ApplyGeodesicOpticalTelemetry(geoUv);
+            auto telGeoUv = ctrl.GetTelemetry();
+            ExpectTrue(telGeoUv.uvBurstActive && !telGeoUv.opticalBlackoutActive,
+                       "Geodesic blueshift >= 2.2 with escaping rays physically activates UV burst", testName);
+
+            C204GeodesicOpticalSummary geoBlack{};
+            geoBlack.valid = true;
+            geoBlack.totalRays = 64U;
+            geoBlack.escapedRays = 0U;
+            geoBlack.trappedRays = 64U;
+            geoBlack.escapeFraction = 0.0;
+            geoBlack.maxBlueshiftFactor = 0.0;
+            ctrl.ApplyGeodesicOpticalTelemetry(geoBlack);
+            auto telGeoBlack = ctrl.GetTelemetry();
+            ExpectTrue(telGeoBlack.opticalBlackoutActive && !telGeoBlack.uvBurstActive,
+                       "All outward geodesics trapped at Null Horizon physically activates optical blackout", testName);
+        }
+
+        // 5. Long transit trapped air-pocket O2 depletion -> triggers carbon sensor alert (< 25% O2).
+        //    Uses `enforceVglBudgetAbort = false` (auxiliary capacitor endurance mode) while verifying
+        //    that VGL exhaustion flags are still cleanly raised.
         TitorC204Params longMission = shortMission;
         longMission.targetDisplacementYears = -61.0;
+        longMission.enforceVglBudgetAbort = false;
         ctrl.Reset(longMission);
         double tLong = 0.0;
         // 12 s ramp + 6.5 hours (23,400 s) drains ~81.25% O2 -> ~18.75% remaining (< 25% alert threshold!).
@@ -258,8 +371,10 @@ namespace {
         auto telO2 = ctrl.GetTelemetry();
         ExpectTrue(telO2.cabinOxygenPct < 25.0 && telO2.carbonSensorAlert,
                    "Trapped cabin air-pocket depletion triggers carbon sensor alert below 25% O2", testName);
+        ExpectTrue(telO2.vglBudgetExhausted,
+                   "VGL budget exhaustion alert remains active during auxiliary endurance run", testName);
 
-        // 4. Manual OriginReturnAbort rewinds displaced years back to origin departureYear!
+        // 6. Manual OriginReturnAbort rewinds displaced years back to origin departureYear!
         ExpectTrue(telO2.elapsedDisplacedYears < -10.0, "Substantial displacement accumulated before manual abort", testName);
         ctrl.TriggerOriginReturnAbort("Unit test manual pilot abort");
         ExpectTrue(ctrl.IsOriginReturnTriggered() && ctrl.GetState() == C204OperationalState::OriginReturnAbort,
@@ -367,20 +482,40 @@ namespace {
         auto solver = ModelRegistry::CreateSolver(ModelId::ThinkerTitorC204, SimulationDomain::FieldGrid2D, 0U);
         ExpectTrue(solver != nullptr && solver->Initialize(ctx, c204Scene), "Initialize TitorC204Solver on GPU", testName);
 
-        // 1a. Verify t = 0 pre-ramp flat Minkowski ADM lapse (alpha == 1 => |grad ln alpha| == 0, a_adm == 0).
+        // 1a. Verify t = 0 pre-ramp flat Minkowski ADM lapse, zero ADM constraints, and 100% ray escape.
         SolverDiagnostics dInit{};
         ExpectTrue(solver->ComputeSolverDiagnostics(dInit), "Compute initial t=0 diagnostics", testName);
         ExpectTrue(std::abs(dInit.c204AdmLapseAtCabin - 1.0) < 1e-14, "t=0 ADM lapse alpha == 1.0", testName);
+        ExpectTrue(dInit.c204AdmLapsePerturbationAtCabin == 0.0, "t=0 weak-field lapse perturbation == 0", testName);
         ExpectTrue(dInit.c204AdmGradLnAlphaAtCabin == 0.0 && dInit.c204AdmProperAccelG == 0.0 &&
                    dInit.c204AdmPeakProperAccelG == 0.0 && dInit.c204AdmCabinAccelResidualG == 0.0,
                    "t=0 flat lapse produces zero ADM gradient, zero a_adm, and zero residual", testName);
+        ExpectTrue(dInit.c204AdmMinEnergyDensitySI == 0.0 && dInit.c204AdmMaxMomentumConstraintInvM2 == 0.0,
+                   "t=0 flat metric produces identically zero ADM Hamiltonian & Momentum constraints", testName);
+        ExpectTrue(dInit.c204RayTracingActive && dInit.c204RayTotalCount == 64U &&
+                   dInit.c204RayEscapedCount == 64U && std::abs(dInit.c204RayEscapeFraction - 1.0) < 1e-12 &&
+                   std::abs(dInit.c204RayMaxBlueshiftFactor - 1.0) < 1e-6,
+                   "t=0 flat Minkowski passes all 64 3D null geodesics unshifted (g_shift == 1.0)", testName);
 
-        // Step into final second of Ramp-Up (t = 11.5 s: 2s VGL lock + 9.5s of 10s ramp-up -> UV burst active!).
+        // Step into final second of Ramp-Up (t = 11.5 s: 2s VGL lock + 9.5s of 10s ramp-up).
+        // Pass 4 GPU null-geodesic ray-tracing physically triggers UV blueshift while rays still escape!
         ExpectTrue(solver->StepMultiple(23ULL, 0.5), "Step into UV burst ramp-up window", testName);
         SolverDiagnostics dUv{};
         ExpectTrue(solver->ComputeSolverDiagnostics(dUv), "Compute diagnostics during UV burst", testName);
+        std::cout << "[TitorC204 GPU Geodesic Ramp-Up] esc=" << dUv.c204RayEscapedCount << "/" << dUv.c204RayTotalCount
+                  << " | maxBlue=" << dUv.c204RayMaxBlueshiftFactor << "x"
+                  << " | minRed=" << dUv.c204RayMinRedshiftFactor << "x"
+                  << " | meanDefl=" << dUv.c204RayMeanDeflectionRad << " rad"
+                  << " | maxE_err=" << dUv.c204RayMaxEnergyError << std::endl;
         ExpectTrue(dUv.hasC204Telemetry, "Diagnostics report hasC204Telemetry == true", testName);
-        ExpectTrue(dUv.c204UvBurstActive, "1-second UV burst flag active during final second of ramp-up", testName);
+        ExpectTrue(dUv.c204RayTracingActive && dUv.c204RayEscapedCount > 0U && dUv.c204RayEscapeFraction > 0.05,
+                   "During final second of ramp-up, outward 3D null geodesics still escape to exterior", testName);
+        ExpectTrue(dUv.c204RayMaxBlueshiftFactor >= c204::kGeodesicUvBlueshiftThreshold &&
+                   dUv.c204RayMinRedshiftFactor > 0.0 && dUv.c204RayMinRedshiftFactor < 1.0,
+                   "Escaping 3D null geodesics exhibit physical rainbow redshift/blueshift & UV peak (>= 2.2x)", testName);
+        ExpectTrue(dUv.c204RayMeanDeflectionRad > 0.01 && std::isfinite(dUv.c204RayMaxEnergyError),
+                   "Escaping 3D null geodesics experience measurable gravitational lensing deflection", testName);
+        ExpectTrue(dUv.c204UvBurstActive, "Geodesic UV burst flag physically active during steep ramp-up", testName);
         ExpectTrue(!dUv.c204OpticalBlackoutActive, "Optical blackout not yet closed prior to full transit", testName);
 
         // Step past ramp-up and across 240s VGL check into deep TemporalTransit (t = 299.5 s).
@@ -388,22 +523,33 @@ namespace {
         SolverDiagnostics dTransit{};
         ExpectTrue(solver->ComputeSolverDiagnostics(dTransit), "Compute diagnostics during transit", testName);
 
-        std::cout << "[TitorC204 GPU Transit] state=" << dTransit.c204OperationalState
+        std::cout << "[TitorC204 GPU 3D Transit] state=" << dTransit.c204OperationalState
                   << " | year=" << dTransit.c204CurrentWorldlineYear
                   << " | cabinG=" << dTransit.c204CabinGForce
                   << " | a_adm=" << dTransit.c204AdmProperAccelG << " G"
-                  << " | |grad ln a|=" << dTransit.c204AdmGradLnAlphaAtCabin << " m^-1"
+                  << " | |dA|=" << dTransit.c204AdmCabinAccelResidualG << " G"
                   << " | ratio=" << dTransit.c204AdmCabinAccelRatio << "x"
-                  << " | tempF=" << dTransit.c204ExteriorTempF
-                  << " | VGL=" << dTransit.c204VglCheckCount << std::endl;
+                  << " | minRhoE=" << dTransit.c204AdmMinEnergyDensitySI << " J/m^3"
+                  << " | E_exotic=" << dTransit.c204AdmExoticEnergyTotalJ << " J"
+                  << " | rays=" << dTransit.c204RayEscapedCount << "/" << dTransit.c204RayTotalCount
+                  << " | Gnd(-F/-R/+C)=" << dTransit.c204GroundFrontNegativeLobeCells << "/"
+                  << dTransit.c204GroundRearNegativeLobeCells << "/"
+                  << dTransit.c204GroundCenterPositiveLobeCells << std::endl;
 
-        ExpectTrue(dTransit.c204OpticalBlackoutActive, "Total optical blackout active during transit", testName);
-        ExpectTrue(!dTransit.c204OriginReturnTriggered, "No abort on nominal mission", testName);
-        ExpectTrue(dTransit.c204VglCheckCount >= 1ULL, "At least 1 VGL 240s check executed", testName);
+        ExpectTrue(dTransit.c204OpticalBlackoutActive && !dTransit.c204UvBurstActive,
+                   "Total optical blackout physically active during transit (UV burst off)", testName);
+        ExpectTrue(dTransit.c204RayTracingActive && dTransit.c204RayTrappedCount == 64U &&
+                   dTransit.c204RayEscapeFraction == 0.0,
+                   "All 64 outward 3D null geodesics trap inside Null Time Event Horizon (g_00 >= 0) during transit", testName);
+        ExpectTrue(!dTransit.c204OriginReturnTriggered, "No abort on nominal 299.5 s mission", testName);
+        ExpectTrue(dTransit.c204VglCheckCount >= 1ULL &&
+                   dTransit.c204VglExpendedChargeCoulombs >= 5399.0 &&
+                   dTransit.c204VglRemainingChargeCoulombs <= 48601.0,
+                   "VGL 240s check executed and deducted 5,400 C from 54,000 C budget", testName);
         ExpectTrue(dTransit.c204ElapsedDisplacedYears < -0.5, "Worldline displacing backward from 2036 toward 1975", testName);
         ExpectTrue(dTransit.c204CurrentWorldlineYear < 2035.5, "Current calendar year decreased below 2035.5", testName);
         ExpectTrue(dTransit.c204CabinGForce >= 1.5 && dTransit.c204CabinGForce <= 2.0,
-                   "Preserved phenomenological cabin G-force strictly within verbatim 1.5-2.0 G range", testName);
+                   "Cabin G-force strictly within verbatim 1.5-2.0 G range", testName);
         ExpectTrue(dTransit.c204ExteriorTempF >= 100.0 && dTransit.c204ExteriorTempF <= 120.0,
                    "Exterior hull temperature strictly within verbatim 100-120 F range", testName);
         ExpectTrue(dTransit.c204MetricGradG00AtCabin > 2.5e-16 && dTransit.c204MetricGradG00AtCabin < 5.0e-16,
@@ -411,44 +557,60 @@ namespace {
         ExpectTrue(dTransit.c204NegativeHorizonCells > 0ULL &&
                    dTransit.c204NullHorizonCells > 0ULL &&
                    dTransit.c204PositiveHorizonCells > 0ULL,
-                   "Backward CTC GPU 2D metric grid exhibits Negative, Null, and Positive Time Horizons", testName);
+                   "Backward CTC GPU slice exhibits Negative, Null, and Positive Time Horizons", testName);
         ExpectTrue(!dTransit.c204IsForwardTravel, "Backward mission reports c204IsForwardTravel == false", testName);
 
-        // 1b. Verify GPU 2D finite-difference ADM lapse-gradient acceleration a_adm = c^2 |grad ln|alpha||
-        //     and epistemological residual/ratio transparency!
-        ExpectTrue(std::isfinite(dTransit.c204AdmGradLnAlphaAtCabin) && dTransit.c204AdmGradLnAlphaAtCabin > 1.0e-3,
-                   "GPU 2D finite-difference |grad ln|alpha|| at cabin is finite and positive", testName);
+        // 1b. UPGRADE 1 VERIFICATION: Reconciled weak-field log1p(Phi_cabin / c^2) ADM lapse gradient!
+        //     GPU 3D central differences must naturally recover a_adm ~ 1.85 G with near-zero residual!
+        ExpectTrue(std::isfinite(dTransit.c204AdmGradLnAlphaAtCabin) && dTransit.c204AdmGradLnAlphaAtCabin > 1.0e-16,
+                   "GPU 3D finite-difference |grad log1p(Phi_cabin/c^2)| at cabin is finite and physical O(10^-16 m^-1)", testName);
         const double expectedAdmG = ComputeAdmProperAccelFromGradLnAlphaG(dTransit.c204AdmGradLnAlphaAtCabin);
         const double relAdmConsistency =
             std::abs(dTransit.c204AdmProperAccelG - expectedAdmG) / std::max(1.0, expectedAdmG);
         ExpectTrue(relAdmConsistency < 1.0e-12,
                    "GPU a_adm/g_0 matches (c^2/g_0)*|grad ln|alpha|| to machine precision", testName);
+        ExpectTrue(dTransit.c204AdmProperAccelG >= 1.80 && dTransit.c204AdmProperAccelG <= 1.90,
+                   "UPGRADE 1: GPU log1p ADM lapse-gradient naturally recovers ~1.85 G at cabin", testName);
+        ExpectTrue(dTransit.c204AdmCabinAccelResidualG < 0.02,
+                   "UPGRADE 1: Reconciled |a_adm - a_cabin| residual < 0.02 G (10^10x gap eliminated!)", testName);
+        ExpectTrue(dTransit.c204AdmCabinAccelRatio > 0.98 && dTransit.c204AdmCabinAccelRatio < 1.02,
+                   "UPGRADE 1: ADM-vs-cabin acceleration ratio is ~1.00x (within 2%)", testName);
 
-        // Cross-check GPU 2D finite-difference gradient at the cabin against an independent
-        // host 2D finite-difference stencil on the exact same 128x128 grid cell neighborhood!
+        // Cross-check GPU 3D finite-difference log1p gradient at the cabin against an independent
+        // host FP64 3D finite-difference stencil on the exact same 128x128x17 grid!
         const auto& tp = c204Scene.physicsProfile.unifiedField.titorC204;
         const double L = c204Scene.physicsProfile.fieldGrid2D.domainHalfExtent;
         const std::uint32_t W = c204Scene.physicsProfile.fieldGrid2D.gridWidth;
         const std::uint32_t H = c204Scene.physicsProfile.fieldGrid2D.gridHeight;
+        const std::uint32_t D = tp.gridDepthZ;
+        const double Lz = tp.gridHalfExtentZM;
         const double dxGrid = (2.0 * L) / static_cast<double>(W - 1U);
         const double dyGrid = (2.0 * L) / static_cast<double>(H - 1U);
-        auto evalAlphaAtCell = [&](std::uint32_t ix, std::uint32_t iy) {
+        const double dzGrid = (2.0 * Lz) / static_cast<double>(D - 1U);
+        auto evalDeltaAtVoxel = [&](std::uint32_t ix, std::uint32_t iy, std::uint32_t iz) {
             const double px = -L + static_cast<double>(ix) * dxGrid;
             const double py = -L + static_cast<double>(iy) * dyGrid;
+            const double pz = -Lz + static_cast<double>(iz) * dzGrid;
             return EvaluateC204EffectiveMetricPoint(
-                px, py, 0.0, dTransit.simulationTime, 1.0, 1.0,
+                px, py, pz, dTransit.simulationTime, 1.0, 1.0,
                 tp.envelopeOffsetXM, tp.envelopeHalfLengthA, tp.envelopeHalfWidthB, tp.envelopeHalfHeightC,
                 tp.singularitySpacingM, tp.cabinProbeDistanceM, tp.tiplerWavelengthM, tp.dampingScaleM,
-                tp.wallSteepnessSigma, tp.xrayVentConeDeg, tp.tiplerCylinderParamAR, false, 0.0
-            ).lapseAlpha;
+                tp.wallSteepnessSigma, tp.xrayVentConeDeg, tp.tiplerCylinderParamAR, false, 0.0,
+                tp.steeringSpinAzimuthDeg
+            ).lapsePerturbationDelta;
         };
+        const std::uint32_t zMid = D / 2U; // Exact z = 0.0 plane on 17-layer volume.
         auto evalHostGradX = [&](std::uint32_t ix, std::uint32_t iy) {
-            return (ComputeSafeLogAbsLapse(evalAlphaAtCell(ix + 1U, iy)) -
-                    ComputeSafeLogAbsLapse(evalAlphaAtCell(ix - 1U, iy))) / (2.0 * dxGrid);
+            return (ComputeSafeLog1pLapsePerturbation(evalDeltaAtVoxel(ix + 1U, iy, zMid)) -
+                    ComputeSafeLog1pLapsePerturbation(evalDeltaAtVoxel(ix - 1U, iy, zMid))) / (2.0 * dxGrid);
         };
         auto evalHostGradY = [&](std::uint32_t ix, std::uint32_t iy) {
-            return (ComputeSafeLogAbsLapse(evalAlphaAtCell(ix, iy + 1U)) -
-                    ComputeSafeLogAbsLapse(evalAlphaAtCell(ix, iy - 1U))) / (2.0 * dyGrid);
+            return (ComputeSafeLog1pLapsePerturbation(evalDeltaAtVoxel(ix, iy + 1U, zMid)) -
+                    ComputeSafeLog1pLapsePerturbation(evalDeltaAtVoxel(ix, iy - 1U, zMid))) / (2.0 * dyGrid);
+        };
+        auto evalHostGradZ = [&](std::uint32_t ix, std::uint32_t iy) {
+            return (ComputeSafeLog1pLapsePerturbation(evalDeltaAtVoxel(ix, iy, zMid + 1U)) -
+                    ComputeSafeLog1pLapsePerturbation(evalDeltaAtVoxel(ix, iy, zMid - 1U))) / (2.0 * dzGrid);
         };
         const double fx = ((tp.cabinProbeDistanceM + L) / (2.0 * L)) * static_cast<double>(W - 1U);
         const double fy = ((0.0 + L) / (2.0 * L)) * static_cast<double>(H - 1U);
@@ -467,24 +629,82 @@ namespace {
             evalHostGradY(x0, y0), evalHostGradY(x0 + 1U, y0),
             evalHostGradY(x0, y0 + 1U), evalHostGradY(x0 + 1U, y0 + 1U)
         );
-        const double hostGradMag = std::hypot(hostGx, hostGy);
+        const double hostGz = bilerp4(
+            evalHostGradZ(x0, y0), evalHostGradZ(x0 + 1U, y0),
+            evalHostGradZ(x0, y0 + 1U), evalHostGradZ(x0 + 1U, y0 + 1U)
+        );
+        const double hostGradMag = std::sqrt((hostGx * hostGx) + (hostGy * hostGy) + (hostGz * hostGz));
         const double relHostGpuDiff =
-            std::abs(dTransit.c204AdmGradLnAlphaAtCabin - hostGradMag) / std::max(1.0e-12, hostGradMag);
-        ExpectTrue(std::abs(hostGy) < 1.0e-12,
-                   "Vector-component bilinear sampling preserves exact y=0 mirror symmetry (d_y ln|alpha| == 0)", testName);
+            std::abs(dTransit.c204AdmGradLnAlphaAtCabin - hostGradMag) / std::max(1.0e-24, hostGradMag);
+        ExpectTrue(std::abs(hostGy) < 1.0e-26 && std::abs(hostGz) < 1.0e-26,
+                   "3D vector-component trilinear sampling preserves exact y=0 and z=0 mirror symmetry", testName);
         ExpectTrue(relHostGpuDiff < 1.0e-11,
-                   "GPU 2D finite-difference |grad ln|alpha|| matches host FP64 stencil to < 1e-11", testName);
-
-        const double expectedResidual = std::abs(dTransit.c204AdmProperAccelG - dTransit.c204CabinGForce);
-        ExpectTrue(std::abs(dTransit.c204AdmCabinAccelResidualG - expectedResidual) <= 1e-9 * std::max(1.0, expectedResidual),
-                   "ADM-vs-cabin residual equals |a_adm - a_cabin|", testName);
-        ExpectTrue(dTransit.c204AdmCabinAccelRatio > 1.0e10,
-                   "ADM-vs-cabin ratio transparently exposes >10^10x macroscopic lapse-gradient gap", testName);
+                   "GPU 3D log1p finite-difference |grad ln|alpha|| matches host FP64 3D stencil to < 1e-11", testName);
         ExpectTrue(dTransit.c204AdmPeakProperAccelG >= dTransit.c204AdmProperAccelG,
-                   "Grid-wide peak a_adm >= cabin probe a_adm", testName);
+                   "Volume-wide peak a_adm >= cabin probe a_adm", testName);
 
-        // 1c. Verify Forward-in-Time mission (+2.0 yrs): less energy, ZERO Negative CTC cells,
-        //     active Positive Time Field cells > 0, and Null Time cancellation shell > 0!
+        // 1c. UPGRADE 2 VERIFICATION: True 3D Vector Shift, FieldGrid3DSnapshot, & Ground-Plane Ergosphere Slice!
+        ExpectTrue(dTransit.c204GridDepthZ == 17U, "3D CUDA volume depth N_z == 17", testName);
+        ExpectTrue(std::abs(dTransit.c204ShiftBetaAtCabin.z) > 0.25,
+                   "UPGRADE 2: Cabin shift vector has genuine 3D out-of-plane beta_z component", testName);
+        ExpectTrue(dTransit.c204GroundFrontNegativeLobeCells > 0ULL &&
+                   dTransit.c204GroundRearNegativeLobeCells > 0ULL &&
+                   dTransit.c204GroundCenterPositiveLobeCells > 0ULL &&
+                   dTransit.c204GroundNegativeFootprintAreaM2 > 0.5,
+                   "UPGRADE 2: Ground-plane slice (z=-0.85m) reproduces front/rear negative lobes & central positive lobe", testName);
+
+        FieldGrid3DSnapshot snap3D{};
+        ExpectTrue(solver->FetchFieldGrid3DSnapshot(snap3D), "Fetch full 3D volumetric FieldGrid3DSnapshot", testName);
+        ExpectTrue(snap3D.width == 128U && snap3D.height == 128U && snap3D.depth == 17U &&
+                   snap3D.metricG00Field.size() == 128U * 128U * 17U &&
+                   snap3D.shiftBetaZ.size() == 128U * 128U * 17U,
+                   "FieldGrid3DSnapshot dimensions and 3D shift/metric buffers match 128x128x17", testName);
+        {
+            const std::size_t planeSize = 128U * 128U;
+            const std::size_t centerXY = 64U * 128U + 72U;
+            const double g00Eq = snap3D.metricG00Field[8U * planeSize + centerXY];
+            const double g00Top = snap3D.metricG00Field[14U * planeSize + centerXY];
+            ExpectTrue(std::abs(g00Eq - g00Top) > 0.1,
+                       "3D volumetric metric varies genuinely across vertical z-planes", testName);
+        }
+
+        // Verify configurable `sliceZM = -0.85` directly alters the 2D visualization slice!
+        {
+            UniverseScene groundSliceScene = c204Scene;
+            groundSliceScene.physicsProfile.unifiedField.titorC204.sliceZM = -0.85;
+            auto gndSolver = ModelRegistry::CreateSolver(ModelId::ThinkerTitorC204, SimulationDomain::FieldGrid2D, 1U);
+            ExpectTrue(gndSolver != nullptr && gndSolver->Initialize(ctx, groundSliceScene), "Init ground-plane sliceZ=-0.85m solver", testName);
+            ExpectTrue(gndSolver->StepMultiple(20ULL, 1.0), "Step ground-plane slice solver into transit", testName);
+            FieldGrid2DSnapshot snapEq{}, snapGnd{};
+            ExpectTrue(solver->FetchFieldGrid2DSnapshot(snapEq) && gndSolver->FetchFieldGrid2DSnapshot(snapGnd),
+                       "Fetch equatorial and ground-plane 2D snapshots", testName);
+            double l2SliceDiff = 0.0;
+            for (std::size_t i = 0U; i < snapEq.scalarField.size(); ++i) {
+                const double d = snapEq.scalarField[i] - snapGnd.scalarField[i];
+                l2SliceDiff += d * d;
+            }
+            l2SliceDiff = std::sqrt(l2SliceDiff / static_cast<double>(snapEq.scalarField.size()));
+            ExpectTrue(l2SliceDiff > 0.02,
+                       "UPGRADE 2: Ground-plane slice (z=-0.85m) is physically distinct from equatorial slice (z=0m)", testName);
+            gndSolver->Shutdown();
+        }
+
+        // 1d. UPGRADE 3 VERIFICATION: 3+1 ADM Extrinsic Curvature, Hamiltonian rho_E (WEC), & Momentum Constraints!
+        ExpectTrue(std::isfinite(dTransit.c204AdmMaxYorkExpansion) && dTransit.c204AdmMaxYorkExpansion > 0.05,
+                   "UPGRADE 3: Pass 3 computes finite non-zero 3D York expansion |theta|", testName);
+        ExpectTrue(std::isfinite(dTransit.c204AdmMinEnergyDensitySI) && dTransit.c204AdmMinEnergyDensitySI < -1.0e30,
+                   "UPGRADE 3: ADM Hamiltonian constraint reveals negative Eulerian energy density rho_E < 0 (WEC violation)", testName);
+        ExpectTrue(std::isfinite(dTransit.c204AdmExoticEnergyTotalJ) && dTransit.c204AdmExoticEnergyTotalJ < -1.0e30,
+                   "UPGRADE 3: Total integrated 3D exotic energy requirement is finite and negative", testName);
+        ExpectTrue(dTransit.c204AdmWecViolationCells > 100ULL,
+                   "UPGRADE 3: WEC violation cells mapped cleanly across active 3D ergosphere volume", testName);
+        ExpectTrue(std::isfinite(dTransit.c204AdmMaxMomentumConstraintInvM2) && dTransit.c204AdmMaxMomentumConstraintInvM2 > 0.01 &&
+                   std::isfinite(dTransit.c204AdmL2MomentumConstraintInvM2) && dTransit.c204AdmL2MomentumConstraintInvM2 > 0.0 &&
+                   std::isfinite(dTransit.c204AdmMaxMomentumDensitySI) && dTransit.c204AdmMaxMomentumDensitySI > 1.0e30,
+                   "UPGRADE 3: 3D ADM Momentum constraint M_i and momentum flux density j_i are finite and active", testName);
+
+        // 1e. Verify Forward-in-Time mission (+2.0 yrs): less energy, ZERO Negative CTC cells,
+        //     active Positive Time Field cells > 0, Null cancellation shell > 0, and reconciled ADM G-force!
         UniverseScene forwardScene = c204Scene;
         forwardScene.physicsProfile.unifiedField.titorC204.targetDisplacementYears = +2.0;
         auto fwdSolver = ModelRegistry::CreateSolver(ModelId::ThinkerTitorC204, SimulationDomain::FieldGrid2D, 1U);
@@ -504,6 +724,8 @@ namespace {
                    "Forward (+2.0 yr) mode exhibits active Null cancellation shell and Positive Time Field cells", testName);
         ExpectTrue(dFwd.c204CabinGForce >= 1.5 && dFwd.c204CabinGForce <= 2.0,
                    "Forward cabin G-force remains within 1.5-2.0 G window", testName);
+        ExpectTrue(dFwd.c204AdmCabinAccelResidualG < 0.02,
+                   "Forward mode ADM lapse-gradient matches cabin G-force to < 0.02 G", testName);
         fwdSolver->Shutdown();
 
         // Verify outer corner of 30m x 30m grid is screened flat Minkowski (|1 + g_00| < 1e-3)!

@@ -387,6 +387,57 @@ namespace umgebung::scene {
 
         /** @brief Optional fault test flag simulating 1 of 3 navigation computers offline (Borda redundancy test). */
         bool simulateSingleComputerFailure{false};
+
+        /**
+         * @brief Vertical grid depth $N_z$ for the true 3D FP64 CUDA metric & ADM volume
+         *        (default `17` planes across $[-z_{\text{half}}, +z_{\text{half}}]$ so plane `Nz/2`
+         *        lies exactly on the equatorial plane $z = 0$).
+         */
+        std::uint32_t gridDepthZ{17U};
+
+        /**
+         * @brief Vertical physical half-extent $z_{\text{half}}$ (m) of the 3D CUDA volume
+         *        (default `4.0 m`, spanning $[-4\,\text{m}, +4\,\text{m}]$ to enclose the full
+         *        $6\,\text{m}$ C204 vertical safe envelope with flat exterior margin).
+         */
+        double gridHalfExtentZM{4.0};
+
+        /**
+         * @brief Configurable vertical visualization & ground-plane slice coordinate $z_{\text{slice}}$ (m).
+         *        Defaults to `0.0 m` (equatorial cabin plane); set to `-0.85 m` (ground plane under
+         *        the truck bed) to directly inspect the ground-plane ergosphere intersection
+         *        ($g_{00}^{\text{eff}} = 0$) and front/rear negative vs. central positive scoop lobes.
+         */
+        double sliceZM{0.0};
+
+        /**
+         * @brief Reference ground-plane height $z_{\text{ground}}$ (m) beneath the C204 chassis
+         *        evaluated for soil-scoop ergosphere lobe diagnostics (default `-0.85 m`).
+         */
+        double groundPlaneZM{-0.85};
+
+        /**
+         * @brief Horizontal spin-axis azimuth $\psi_{\text{steer}}$ (degrees in the $xy$-plane)
+         *        for the Steering Singularity (`HORZ / OVER-UNDER`). Default `90.0 deg` aligns
+         *        $\hat{\mathbf{n}}_{\text{horiz}} = \hat{\mathbf{y}}$ perpendicular to both the
+         *        vertical Drive spin axis $\hat{\mathbf{z}}$ and forward vehicle axis $\hat{\mathbf{x}}$.
+         */
+        double steeringSpinAzimuthDeg{90.0};
+
+        /**
+         * @brief When `true` (default), exhausting the `54,000 C` VGL electrical charge budget
+         *        (10 pulses / 40 minutes of transit) raises a warning and triggers
+         *        `C204OperationalState::OriginReturnAbort`. Set `false` only for auxiliary-capacitor
+         *        endurance tests (e.g., multi-hour cabin O2 depletion sweeps).
+         */
+        bool enforceVglBudgetAbort{true};
+
+        /**
+         * @brief When `true` (default), executes the Pass 4 CUDA 3D null-geodesic ray-tracing
+         *        kernel from the cabin probe $(x_{\text{cabin}}, 0, 0)$ to trigger rainbow/UV
+         *        blueshift and optical blackout dynamically from the metric grid.
+         */
+        bool enableGeodesicRayTracing{true};
     };
 
     /**

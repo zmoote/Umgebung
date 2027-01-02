@@ -69,6 +69,18 @@ namespace umgebung::models::thinkers {
         /** @brief Cumulative count of completed 240-second VGL gravity pulse checks. */
         std::uint64_t vglCheckCount{0ULL};
 
+        /** @brief Cumulative VGL electrical charge consumed across completed pulses (Coulombs). */
+        double vglExpendedChargeCoulombs{0.0};
+
+        /** @brief Remaining VGL electrical charge budget out of `54,000 C` (Coulombs). */
+        double vglRemainingChargeCoulombs{c204::kVglTotalCoulombs};
+
+        /** @brief True when remaining VGL budget drops to $\le 20\%$ ($\le 10{,}800\,\text{C}$). */
+        bool vglBudgetWarning{false};
+
+        /** @brief True when the `54,000 C` VGL charge budget is fully exhausted ($\ge 10$ pulses / 40 min). */
+        bool vglBudgetExhausted{false};
+
         /** @brief Latest pairwise consensus spread across active Borda navigation computers. */
         double bordaConsensusSpread{0.0};
 
@@ -102,11 +114,14 @@ namespace umgebung::models::thinkers {
         /** @brief True when finite cabin air-pocket depletion triggers the carbon sensor alert (`O2 < 25%`). */
         bool carbonSensorAlert{false};
 
-        /** @brief True during the final `1.0 s` of ramp-up (rainbow gravitational lensing + UV radiation burst). */
+        /** @brief True during rainbow gravitational lensing & UV blueshift (driven by GPU null geodesics when active). */
         bool uvBurstActive{false};
 
         /** @brief True once the optical trapping horizon closes into complete exterior optical blackout. */
         bool opticalBlackoutActive{false};
+
+        /** @brief Latest GPU 3D null-geodesic ray-tracing summary driving physical optical phases (`valid == false` in standalone CPU mode). */
+        C204GeodesicOpticalSummary geodesicOptics{};
 
         /** @brief True if the Automatic Origin Return failsafe was triggered. */
         bool originReturnTriggered{false};
@@ -171,6 +186,23 @@ namespace umgebung::models::thinkers {
         void TriggerOriginReturnAbort(std::string reason);
 
         /**
+         * @brief Updates optical UV-burst and blackout states physically from the Pass 4
+         *        GPU 3D null-geodesic ray-tracing summary (`TraceTitorC204NullGeodesicsKernel`),
+         *        replacing timer-driven optical triggers whenever `summary.valid == true`.
+         *
+         * @details
+         *   - Triggers **Total Optical Blackout** (`opticalBlackoutActive = true`) dynamically
+         *     when escaping outward null geodesics fall to `<= kGeodesicBlackoutEscapeThreshold`
+         *     (all rays trapped at/inside the Null Time Event Horizon $g_{00} = 0$).
+         *   - Triggers **Rainbow Lensing + UV Blueshift** (`uvBurstActive = true`) dynamically
+         *     when rays still escape and peak gravitational/ergospheric blueshift meets or
+         *     exceeds `kGeodesicUvBlueshiftThreshold` (`>= 2.2x`).
+         *
+         * @param summary Ray-tracing summary computed from the cabin probe $(x_{\text{cabin}}, 0, 0)$.
+         */
+        void ApplyGeodesicOpticalTelemetry(const C204GeodesicOpticalSummary& summary) noexcept;
+
+        /**
          * @brief Returns a complete value snapshot of the current flight-computer telemetry.
          *
          * @return Populated `C204FlightTelemetry` record.
@@ -226,6 +258,10 @@ namespace umgebung::models::thinkers {
         double m_stateTimerSec{0.0};
         double m_vglTimerSec{0.0};
         std::uint64_t m_vglCheckCount{0ULL};
+        double m_vglExpendedChargeCoulombs{0.0};
+        double m_vglRemainingChargeCoulombs{c204::kVglTotalCoulombs};
+        bool m_vglBudgetWarning{false};
+        bool m_vglBudgetExhausted{false};
         double m_bordaConsensusSpread{0.0};
         double m_effectiveChargeCoulombs{c204::kCharge100PctCoulombs};
         double m_expendedChargeCoulombs{0.0};
@@ -239,6 +275,7 @@ namespace umgebung::models::thinkers {
         bool m_carbonSensorAlert{false};
         bool m_uvBurstActive{false};
         bool m_opticalBlackoutActive{false};
+        C204GeodesicOpticalSummary m_geodesicOptics{};
         bool m_originReturnTriggered{false};
         bool m_isForwardTravel{false};
         std::string m_abortReason;

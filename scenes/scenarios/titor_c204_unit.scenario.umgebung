@@ -50,7 +50,14 @@
         "kerr_spin_param": 0.92,
         "kerr_charge_param": 0.45,
         "tipler_cylinder_param_ar": 0.75,
-        "simulate_single_computer_failure": false
+        "simulate_single_computer_failure": false,
+        "grid_depth_z": 17,
+        "grid_half_extent_z_m": 4.0,
+        "slice_z_m": 0.0,
+        "ground_plane_z_m": -0.85,
+        "steering_spin_azimuth_deg": 90.0,
+        "enforce_vgl_budget_abort": true,
+        "enable_geodesic_ray_tracing": true
       }
     }
   },

@@ -166,8 +166,13 @@ namespace umgebung::scene {
             !std::isfinite(c204p.envelopeHalfWidthB) || c204p.envelopeHalfWidthB <= 0.0 ||
             !std::isfinite(c204p.envelopeHalfHeightC) || c204p.envelopeHalfHeightC <= 0.0 ||
             !std::isfinite(c204p.vglCheckIntervalSec) || c204p.vglCheckIntervalSec <= 0.0 ||
-            !std::isfinite(c204p.payloadMassKg) || c204p.payloadMassKg < 0.0) {
-            outError = "Unified field 'titor_c204' requires valid finite positive envelope dimensions, VGL interval, payload mass >= 0, and power_level_percent in [0, 120].";
+            !std::isfinite(c204p.payloadMassKg) || c204p.payloadMassKg < 0.0 ||
+            c204p.gridDepthZ < 3U ||
+            !std::isfinite(c204p.gridHalfExtentZM) || c204p.gridHalfExtentZM <= 0.0 ||
+            !std::isfinite(c204p.sliceZM) ||
+            !std::isfinite(c204p.groundPlaneZM) ||
+            !std::isfinite(c204p.steeringSpinAzimuthDeg)) {
+            outError = "Unified field 'titor_c204' requires valid finite positive envelope/3D grid dimensions, VGL interval, payload mass >= 0, and power_level_percent in [0, 120].";
             return false;
         }
 
@@ -381,7 +386,14 @@ namespace umgebung::scene {
                         {"kerr_spin_param", uf.titorC204.kerrSpinParam},
                         {"kerr_charge_param", uf.titorC204.kerrChargeParam},
                         {"tipler_cylinder_param_ar", uf.titorC204.tiplerCylinderParamAR},
-                        {"simulate_single_computer_failure", uf.titorC204.simulateSingleComputerFailure}
+                        {"simulate_single_computer_failure", uf.titorC204.simulateSingleComputerFailure},
+                        {"grid_depth_z", uf.titorC204.gridDepthZ},
+                        {"grid_half_extent_z_m", uf.titorC204.gridHalfExtentZM},
+                        {"slice_z_m", uf.titorC204.sliceZM},
+                        {"ground_plane_z_m", uf.titorC204.groundPlaneZM},
+                        {"steering_spin_azimuth_deg", uf.titorC204.steeringSpinAzimuthDeg},
+                        {"enforce_vgl_budget_abort", uf.titorC204.enforceVglBudgetAbort},
+                        {"enable_geodesic_ray_tracing", uf.titorC204.enableGeodesicRayTracing}
                     }},
                     {"collier", {
                         {"observer_density", uf.collier.observerDensity},
@@ -617,6 +629,13 @@ namespace umgebung::scene {
                         dst.titorC204.kerrChargeParam = tc.value("kerr_charge_param", 0.45);
                         dst.titorC204.tiplerCylinderParamAR = tc.value("tipler_cylinder_param_ar", 0.75);
                         dst.titorC204.simulateSingleComputerFailure = tc.value("simulate_single_computer_failure", false);
+                        dst.titorC204.gridDepthZ = tc.value("grid_depth_z", 17U);
+                        dst.titorC204.gridHalfExtentZM = tc.value("grid_half_extent_z_m", 4.0);
+                        dst.titorC204.sliceZM = tc.value("slice_z_m", 0.0);
+                        dst.titorC204.groundPlaneZM = tc.value("ground_plane_z_m", -0.85);
+                        dst.titorC204.steeringSpinAzimuthDeg = tc.value("steering_spin_azimuth_deg", 90.0);
+                        dst.titorC204.enforceVglBudgetAbort = tc.value("enforce_vgl_budget_abort", true);
+                        dst.titorC204.enableGeodesicRayTracing = tc.value("enable_geodesic_ray_tracing", true);
                     }
 
                     if (uf.contains("collier") && uf["collier"].is_object()) {
